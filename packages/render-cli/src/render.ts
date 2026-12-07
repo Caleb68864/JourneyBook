@@ -34,7 +34,7 @@ import {
   geodesicDistanceMeters,
   buildChallenges,
 } from "@journeybook/atlas-core";
-import { renderAtlasPdfToFile, type PageNorths, type RouteOverlay } from "@journeybook/pdf-client";
+import { renderAtlasPdfToFile, type PageNorths, type RouteOverlay, type LegTable } from "@journeybook/pdf-client";
 import {
   renderMapPanel,
   buildUsngGrid,
@@ -207,7 +207,7 @@ export interface RenderAtlasInput {
 
   // ── Not wire fields ──────────────────────────────────────────────────────
   //
-  // The two below are in-process callbacks/objects, not JSON. They are listed in
+  // These in-process callbacks/objects are not JSON. They are listed in
   // NON_WIRE_INPUT_FIELDS and deliberately absent from the render-worker's
   // `POST /render` JSON schema; `render-worker/src/wire-contract.test.ts` asserts
   // that correspondence in both directions, so adding a field here without
@@ -240,6 +240,20 @@ export interface RenderAtlasInput {
    * leaves the worker rendering, which is a cancel button that does not cancel.
    */
   signal?: AbortSignal;
+
+  /** A caller-built atlas contract and its matching trip metadata. */
+  prebuilt?: PrebuiltAtlas;
+  /** Front-matter leg table printed after the overview. */
+  legTable?: LegTable;
+  /** Draw the route line on every intersected page, including stop pages. */
+  routeOnAllPages?: boolean;
+}
+
+/** An atlas assembled by a caller that still uses this renderer's furniture. */
+export interface PrebuiltAtlas {
+  contract: AtlasContract;
+  locations: RenderLocation[];
+  polyline?: LngLat[];
 }
 
 /**
@@ -249,7 +263,7 @@ export interface RenderAtlasInput {
  * Named here rather than in the worker so there is one statement of it, next to
  * the interface it qualifies. The parity test reads this list.
  */
-export const NON_WIRE_INPUT_FIELDS: readonly string[] = ["onProgress", "signal", "cacheDir", "routePath", "trackWaypoints", "waypointTable"];
+export const NON_WIRE_INPUT_FIELDS: readonly string[] = ["onProgress", "signal", "cacheDir", "routePath", "trackWaypoints", "waypointTable", "prebuilt", "legTable", "routeOnAllPages"];
 
 /** Where a render has got to. `page` is 0-based-exclusive: pages finished so far. */
 export interface RenderProgress {
@@ -571,6 +585,47 @@ function clipSegmentToBbox(
   ];
 }
 
+/** Clips and maps a route onto intersected atlas pages for printed route furniture. */
+export function buildRouteOverlays(
+  pages: readonly AtlasPage[],
+  polyline: readonly LngLat[],
+  locations: readonly RenderLocation[],
+  allPages = false,
+): Record<string, RouteOverlay> {
+  const routes: Record<string, RouteOverlay> = {};
+  if (polyline.length < 2) return routes;
+  for (const page of pages) {
+    if (!allPages && !page.id.startsWith("R")) continue;
+    const [west, south, east, north] = page.bbox;
+    const bw = east - west;
+    const bh = north - south;
+    const clipped: { x: number; y: number }[] = [];
+    for (let i = 0; i < polyline.length - 1; i++) {
+      const a = polyline[i]!;
+      const b = polyline[i + 1]!;
+      const seg = clipSegmentToBbox(a, b, west, south, east, north);
+      if (seg) {
+        const [ca, cb] = seg;
+        const pa = { x: (ca.lng - west) / bw, y: (north - ca.lat) / bh };
+        const pb = { x: (cb.lng - west) / bw, y: (north - cb.lat) / bh };
+        const last = clipped[clipped.length - 1];
+        if (!last || last.x !== pa.x || last.y !== pa.y) clipped.push(pa);
+        clipped.push(pb);
+      }
+    }
+    if (clipped.length < 2) continue;
+    if (!allPages || page.id.startsWith("R")) {
+      const stops = locations
+        .filter((loc) => loc.center.lng >= west && loc.center.lng <= east && loc.center.lat >= south && loc.center.lat <= north)
+        .map((loc) => ({ x: (loc.center.lng - west) / bw, y: (north - loc.center.lat) / bh }));
+      routes[page.id] = { points: clipped, ...(stops.length > 0 ? { stops } : {}) };
+    } else {
+      routes[page.id] = { points: clipped };
+    }
+  }
+  return routes;
+}
+
 /** Ladder suffix for the n-th zoom level of a location: 0→"a", 1→"b", … 26→"aa". */
 function ladderSuffix(index: number): string {
   let n = index + 1;
@@ -671,6 +726,8 @@ export interface RenderPlan {
   titlePage: boolean;
   overview: boolean;
   tableOfContents: boolean;
+  /** Whether a leg table adds one front-matter page. */
+  legTable: boolean;
   /** Tile requests the render would make with no cache: every page plus the overview. */
   tiles: number;
   /** Distinct tiles among those — what a warm start needs from the source at most. */
@@ -735,13 +792,15 @@ export function planAtlasRender(input: RenderAtlasInput): RenderPlan {
     contract.pages.some((p) => typeof p.title === "string" && p.title.length > 0);
 
   const titlePage = !!input.explorerName?.trim() || !!input.atlasDate?.trim();
+  const legTable = !!input.legTable?.rows.length;
 
   return {
     pages,
-    pdfPages: pages.length + (titlePage ? 1 : 0) + (overview ? 1 : 0) + (tableOfContents ? 1 : 0),
+    pdfPages: pages.length + (titlePage ? 1 : 0) + (overview ? 1 : 0) + (legTable ? 1 : 0) + (tableOfContents ? 1 : 0),
     titlePage,
     overview: overview !== undefined,
     tableOfContents,
+    legTable,
     tiles,
     uniqueTiles: seen.size,
   };
@@ -755,6 +814,19 @@ export function planAtlasRender(input: RenderAtlasInput): RenderPlan {
  */
 export function assembleContract(input: RenderAtlasInput): AssembledAtlas {
   validateInput(input);
+
+  if (input.prebuilt) {
+    const { contract, locations, polyline } = input.prebuilt;
+    if (contract.pages.length > MAX_ATLAS_PAGES) {
+      throw new Error(`Invalid request: this atlas has ${contract.pages.length} pages, exceeding the ${MAX_ATLAS_PAGES}-page limit.`);
+    }
+    const pageIds = new Set<string>();
+    for (const page of contract.pages) {
+      if (pageIds.has(page.id)) throw new Error(`Invalid request: page id "${page.id}" appears twice.`);
+      pageIds.add(page.id);
+    }
+    return { contract, locationList: locations, ...(polyline && polyline.length >= 2 ? { routePolyline: polyline } : {}) };
+  }
 
   // One page spec, built once, used by every page-producing call below. Until
   // 2026-09-09 each of those calls passed LETTER_PORTRAIT directly, so a project's
@@ -1170,45 +1242,10 @@ export async function renderAtlas(input: RenderAtlasInput): Promise<RenderAtlasR
     }
   }
 
-  // Build route overlays for corridor (R#) pages: clip the global polyline to
-  // each page's bbox and normalize to (0..1) coordinates for RouteLayer.
-  let routes: Record<string, RouteOverlay> | undefined;
-  if (routePolyline && routePolyline.length >= 2) {
-    const routesMap: Record<string, RouteOverlay> = {};
-    for (const page of contract.pages) {
-      if (!page.id.startsWith("R")) continue;
-      const [west, south, east, north] = page.bbox;
-      const bw = east - west;
-      const bh = north - south;
-      const clipped: { x: number; y: number }[] = [];
-      for (let i = 0; i < routePolyline.length - 1; i++) {
-        const a = routePolyline[i]!;
-        const b = routePolyline[i + 1]!;
-        const seg = clipSegmentToBbox(a, b, west, south, east, north);
-        if (seg) {
-          const [ca, cb] = seg;
-          const pa = { x: (ca.lng - west) / bw, y: (north - ca.lat) / bh };
-          const pb = { x: (cb.lng - west) / bw, y: (north - cb.lat) / bh };
-          const last = clipped[clipped.length - 1];
-          if (!last || last.x !== pa.x || last.y !== pa.y) clipped.push(pa);
-          clipped.push(pb);
-        }
-      }
-      if (clipped.length >= 2) {
-        const stops = locationList
-          .filter((loc) =>
-            loc.center.lng >= west && loc.center.lng <= east &&
-            loc.center.lat >= south && loc.center.lat <= north,
-          )
-          .map((loc) => ({
-            x: (loc.center.lng - west) / bw,
-            y: (north - loc.center.lat) / bh,
-          }));
-        routesMap[page.id] = { points: clipped, ...(stops.length > 0 ? { stops } : {}) };
-      }
-    }
-    if (Object.keys(routesMap).length > 0) routes = routesMap;
-  }
+  const routesMap = routePolyline
+    ? buildRouteOverlays(contract.pages, routePolyline, locationList, input.routeOnAllPages ?? false)
+    : {};
+  const routes = Object.keys(routesMap).length > 0 ? routesMap : undefined;
 
   // Select per-page landmark furniture: for each page, pick/declutter the markers
   // that fall inside its bbox (selectPageLandmarks). Runs after the MAX_ATLAS_PAGES
@@ -1280,6 +1317,7 @@ export async function renderAtlas(input: RenderAtlasInput): Promise<RenderAtlasR
     ...(worksheet ? { worksheet } : {}),
     ...(challenge ? { challenge } : {}),
     ...(input.waypointTable && input.trackWaypoints?.length ? { waypointTable: { title: "Waypoints", rows: input.trackWaypoints } } : {}),
+    ...(input.legTable?.rows.length ? { legTable: input.legTable } : {}),
   });
 
   report("done");

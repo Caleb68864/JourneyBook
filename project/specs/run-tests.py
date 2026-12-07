@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""One test entry point for the Luna runner and for the agents.
+"""One test entry point for the Luna runner and for the agents (trip atlas queue).
+
+Copied unchanged in behaviour from the 2026-12-07 GPX/challenge queue. The trip atlas
+queue changes no .NET code, but the complete suite still runs the Docker-free .NET
+unit tests so a regression there is seen.
 
     run-tests.py                    complete suite: build, typecheck, lint, vitest in every
                                     TS package, then the Docker-free .NET unit tests

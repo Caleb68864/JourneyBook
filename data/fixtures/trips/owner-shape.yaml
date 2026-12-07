@@ -1,0 +1,15 @@
+# Same shape as a real private trip file; every value here is public or invented.
+title: Owner Shape Test
+route: [Fullerton NE, Palmer NE, Grand Island NE, Palmer NE]
+legs:
+  - { from: Fullerton NE, to: Palmer NE, roads: [NE-22] }
+  - { from: Palmer NE, to: Grand Island NE, roads: [NE-11, US-281], via: [Example Corner] }
+  - { from: Grand Island NE, to: Palmer NE, roads: [US-281] }
+addresses:
+  - label: 100 Example Rd, Testville
+    near: Palmer NE
+    lat: 41.2000
+    lon: -98.2000
+    note: Census matched it as "100 EXAMPLE RD"
+kids: { challenges: true, levels: [1, 2, 3] }
+paper: letter

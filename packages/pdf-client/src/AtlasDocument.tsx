@@ -35,6 +35,7 @@ import { brand, PIN_SHAPES, resolvePinShape, resolvePinColor } from "@journeyboo
 import type { PinStyle } from "@journeybook/atlas-core";
 import { Fragment, type ReactNode } from "react";
 import { WaypointTablePages, type WaypointTable } from "./waypoint-table.js";
+import { LegTablePage, type LegTable } from "./leg-table.js";
 import { ChallengeAnswerKeyPages, ChallengeBox } from "./challenge-pages.js";
 
 // Brand token aliases for furniture styling — values come from @journeybook/ui/tokens.
@@ -1540,6 +1541,7 @@ export function AtlasDocument({
   norths,
   worksheet,
   waypointTable,
+  legTable,
   challenge,
 }: {
   contract: AtlasContract;
@@ -1591,6 +1593,8 @@ export function AtlasDocument({
   worksheet?: { legs: WorksheetLeg[]; model?: string };
   /** Supplied waypoint labels and USNG strings, appended after the map pages. */
   waypointTable?: WaypointTable;
+  /** Supplied trip legs, printed after the overview and before the contents. */
+  legTable?: LegTable;
   /** Explorer Challenge questions and their appended answer key. */
   challenge?: { level: 1 | 2 | 3; pages: PageChallenge[] };
 }) {
@@ -1601,7 +1605,8 @@ export function AtlasDocument({
   const showToc = toc && hasTitledPages;
   const showOverview = !!overview && overview.pages.length > 0;
   const showTitlePage = !!explorerName?.trim() || !!atlasDate?.trim();
-  const frontMatter = (showTitlePage ? 1 : 0) + (showOverview ? 1 : 0) + (showToc ? 1 : 0);
+  const showLegTable = !!legTable && legTable.rows.length > 0;
+  const frontMatter = (showTitlePage ? 1 : 0) + (showOverview ? 1 : 0) + (showLegTable ? 1 : 0) + (showToc ? 1 : 0);
   // Physical PDF page number for the content page at contract index i.
   const physicalPage = (i: number) => frontMatter + i + 1;
 
@@ -1628,6 +1633,7 @@ export function AtlasDocument({
         <TitlePage title={title} explorerName={explorerName?.trim()} atlasDate={atlasDate?.trim()} />
       )}
       {showOverview && <OverviewPage title={title} overview={overview!} panel={overviewPanel} pageNumbers={pageNumbers} />}
+      {showLegTable && <LegTablePage bookTitle={title} table={legTable!} />}
       {showToc && <TableOfContents title={title} entries={tocEntries} />}
       {contract.pages.map((page, i) => (
         <AtlasPageView

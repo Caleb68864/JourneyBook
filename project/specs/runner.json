@@ -1,5 +1,5 @@
 {
   "test_command": ["python3", "project/specs/run-tests.py"],
   "test_env": {},
-  "integration_paths": "files under `packages/*/src`, `services/render-worker/src`, `apps/web/src`, `dotnet/`, `data/fixtures/tracks/` that the failing tests exercise, and the new test files named in the specs; never a test's expectation to make it pass, and never `vault/`, `docs/` or `project/specs/*.md`"
+  "integration_paths": "files under `packages/*/src`, `services/render-worker/src`, `data/fixtures/trips/`, `data/fixtures/places/`, `data/trips/` and `scripts/fetch-census-places.sh` that the failing tests exercise, and the new test files named in the specs; never a test's expectation to make it pass, never a network call, and never `vault/`, `docs/`, `project/specs/*.md` or anything outside the repository"
 }

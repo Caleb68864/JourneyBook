@@ -21,6 +21,111 @@ Each entry follows this shape:
 - Watch: Real device exports and Docker/API integration remain unverified.
 - Commit: (pending)
 
+## 2026-12-07 — Trip atlas decisions 1–14 (decided by agent; owner may revisit)
+- Symptom: a road trip needs one printable book from a trip file, with predictable route coverage, useful child pages, and clear limits on external lookup.
+- Fix: Recorded fourteen trip-atlas decisions below; implementation details and verification are in the trip spec reports.
+- Surfaces: `packages/atlas-core/src/trip-*`, `packages/render-cli/src/trip-*`, `packages/pdf-client/src/leg-table.tsx`, `project/specs/README.md`
+- Watch: Specs 06 and 07 report partial results; see their reports. The places-script child-process check and .NET runner are limited by this environment.
+- Commit: (pending)
+
+### 2026-12-07 — Decision 1: CLI first (decided by agent; owner may revisit)
+- Symptom: the API has no trip data model, worker trip payload, or trip editor.
+- Fix: Ship `journeybook trip`, `trip-lookup`, and `places-import` at the CLI; defer web/API wiring.
+- Surfaces: `packages/render-cli/src/trip-cli.ts`, `packages/render-cli/src/cli.ts`
+- Watch: API trip model, worker wire, and editor remain follow-ups.
+- Commit: (pending)
+
+### 2026-12-07 — Decision 2: YAML subset and JSON share one schema (decided by agent; owner may revisit)
+- Symptom: adding a YAML dependency is disallowed, and silently guessing unsupported syntax could misread a trip.
+- Fix: Use a small YAML subset reader, report unsupported syntax with line numbers, reject unknown keys, and collect validation errors together.
+- Surfaces: `packages/atlas-core/src/trip-yaml.ts`, `packages/atlas-core/src/trip-schema.ts`
+- Watch: Files outside the documented subset are errors.
+- Commit: (pending)
+
+### 2026-12-07 — Decision 3: Stop kinds use existing scale presets (decided by agent; owner may revisit)
+- Symptom: towns, cities, addresses, and corridor pages need different useful extents while keeping scale choices printable.
+- Fix: Use city 1:100,000 and 1:50,000, town 1:50,000, address 1:24,000, corridor 1:100,000, and address approach 1:50,000; do not add a preset. At 41°N, 1:24,000 is estimated at about 338 dpi and 1:12,000 at about 170 dpi at z16.
+- Surfaces: `packages/atlas-core/src/trip-schema.ts`, `trip-plan.ts`
+- Watch: A closer scale depends on source resolution and preset parity work.
+- Commit: (pending)
+
+### 2026-12-07 — Decision 4: Corridors use a coverage walk (decided by agent; owner may revisit)
+- Symptom: the existing route builder can drop corridor pages near differently scaled stop pages. Grand Island to Aurora measured 29.2 km, produced 0 corridor pages, and left 21 km uncovered.
+- Fix: Sample each leg every 250 m and add pages wherever the path is uncovered; reuse pages when a route loops back.
+- Surfaces: `packages/atlas-core/src/trip-plan.ts`, `TRIP_SAMPLE_METERS`
+- Watch: Coverage is geometric and does not follow routed roads.
+- Commit: (pending)
+
+### 2026-12-07 — Decision 5: Book order follows the trip (decided by agent; owner may revisit)
+- Symptom: repeated stops and addresses need stable page numbers and challenge adjacency.
+- Fix: Number stops by first visit, place each address after its nearby stop, and list new approach and route corridors in trip order.
+- Surfaces: `packages/atlas-core/src/trip-plan.ts`, `buildTripAtlas`
+- Watch: Repeated stops do not receive a second set of stop pages.
+- Commit: (pending)
+
+### 2026-12-07 — Decision 6: One-page leg table and bounded contents (decided by agent; owner may revisit)
+- Symptom: families need route legs in front matter, while contents numbering must not shift unexpectedly.
+- Fix: Put `LEGS` after overview and before contents, allow at most 24 rows, and cap stop pages at 30 because a 31st contents entry spills the page.
+- Surfaces: `packages/pdf-client/src/leg-table.tsx`, `packages/atlas-core/src/trip-plan.ts`, `MAX_TRIP_STOP_PAGES`
+- Watch: Corridor pages are untitled and omitted from contents.
+- Commit: (pending)
+
+### 2026-12-07 — Decision 7: Leg distances are straight-line estimates (decided by agent; owner may revisit)
+- Symptom: there is no road-routing service or routing-server decision.
+- Fix: Sum geodesic distances between leg points and print “about” distances; preserve explicit file distance text when supplied.
+- Surfaces: `packages/atlas-core/src/trip-summary.ts`
+- Watch: Printed distances are not road mileage.
+- Commit: (pending)
+
+### 2026-12-07 — Decision 8: Census lookup is separate and address-only (decided by agent; owner may revisit)
+- Symptom: town names cannot be resolved by the Census address endpoint; on 2026-12-07, `Grand Island, NE` returned 0 matches.
+- Fix: `trip-lookup --census` prints matches for addresses without coordinates; rendering does not call the geocoder and the trip file is never edited.
+- Surfaces: `packages/render-cli/src/census.ts`, `trip-cli.ts`
+- Watch: Live Census behavior is unverified; unit tests use fake fetch.
+- Commit: (pending)
+
+### 2026-12-07 — Decision 9: Places list is an owner-generated bundled input (decided by agent; owner may revisit)
+- Symptom: town lookup needs a local source without network access during normal rendering.
+- Fix: Add a Gazetteer converter and owner-run fetch script; resolve a town only for exactly one same-state match and print coordinate provenance.
+- Surfaces: `packages/render-cli/src/places.ts`, `scripts/fetch-census-places.sh`
+- Watch: `data/places/us-places.tsv` is absent; download, real-file parsing, and committing it remain owner work. Spec 06 reports partial.
+- Commit: (pending)
+
+### 2026-12-07 — Decision 10: One Explorer Challenge tier per book (decided by agent; owner may revisit)
+- Symptom: a single book needs a predictable task level.
+- Fix: Use one challenge level equal to the trip tier; default to the highest configured level or level 2, and reject tier 4 when challenges are enabled.
+- Surfaces: `packages/atlas-core/src/trip-schema.ts`, `packages/pdf-client/src/challenge-pages.tsx`
+- Watch: Several challenge levels in one book remain a follow-up.
+- Commit: (pending)
+
+### 2026-12-07 — Decision 11: Coordinate-free via points stay in the leg table (decided by agent; owner may revisit)
+- Symptom: exit names may help families even when no coordinates are available.
+- Fix: Keep those via points in the leg table, warn they do not bend the map line, and map/label points that have coordinates.
+- Surfaces: `packages/atlas-core/src/trip-schema.ts`, `trip-plan.ts`
+- Watch: An unlocated via point cannot affect map geometry.
+- Commit: (pending)
+
+### 2026-12-07 — Decision 12: Page budget warns before rendering (decided by agent; owner may revisit)
+- Symptom: families should see a large book estimate before rendering without a normal-budget refusal; the answer key fits 10 stop pairs per page, while 11 spill to a second page.
+- Fix: Include answer-key pages in the planned estimate, warn when the estimate exceeds the default 40-page budget, and retain the 200-page hard limit.
+- Surfaces: `packages/atlas-core/src/trip-summary.ts`, `DEFAULT_TRIP_PAGE_BUDGET`, `MAX_ATLAS_PAGES`
+- Watch: The estimate is a plan estimate; the 200-page cap remains enforced.
+- Commit: (pending)
+
+### 2026-12-07 — Decision 13: Trip route line appears on stop pages (decided by agent; owner may revisit)
+- Symptom: the address approach needs to be visible on the town and address pages.
+- Fix: Enable route lines on all trip pages while leaving route-mode rendering unchanged.
+- Surfaces: `packages/render-cli/src/trip-cli.ts`, `packages/render-cli/src/render.ts`, `routeOnAllPages`
+- Watch: Route-mode output follows its existing option.
+- Commit: (pending)
+
+### 2026-12-07 — Decision 14: Reuse kid map furniture (decided by agent; owner may revisit)
+- Symptom: trips need a grid locator without changing the map box or adding another ruler design.
+- Fix: Enable the existing locator inset by default and use the existing scale bar and footer print check.
+- Surfaces: `packages/atlas-core/src/trip-schema.ts`, `packages/pdf-client/src/AtlasDocument.tsx`
+- Watch: PDF tests check map-box placement; physical printing is unverified.
+- Commit: (pending)
+
 ## 2026-12-07 — Track stops use bounded Douglas-Peucker selection (Decision 2)
 - Symptom: long tracks need a manageable, representative list of atlas stops.
 - Fix: Keep the endpoints, then repeatedly retain the point furthest from its span until the requested count is reached; default to 10 and allow 2–50.

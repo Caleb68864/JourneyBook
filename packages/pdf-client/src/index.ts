@@ -71,6 +71,8 @@ export interface RenderPdfOptions {
   worksheet?: { legs: WorksheetLeg[]; model?: string };
   /** Optional table of supplied stops and USNG coordinates after the map pages. */
   waypointTable?: WaypointTable;
+  /** Optional trip legs page in the front matter. */
+  legTable?: LegTable;
   /** Explorer Challenge questions and their appended answer key. */
   challenge?: { level: 1 | 2 | 3; pages: PageChallenge[] };
 }
@@ -97,6 +99,7 @@ function documentElement(options: RenderPdfOptions) {
     norths: options.norths,
     worksheet: options.worksheet,
     waypointTable: options.waypointTable,
+    legTable: options.legTable,
     challenge: options.challenge,
   });
 }
@@ -128,6 +131,7 @@ export async function renderCalibrationPdfToFile(outputPath: string): Promise<st
 import type { PageNorths } from "./AtlasDocument.js";
 import type { WorksheetLeg } from "@journeybook/atlas-core";
 import type { WaypointTable } from "./waypoint-table.js";
+import type { LegTable } from "./leg-table.js";
 
 export {
   AtlasDocument,
@@ -156,3 +160,4 @@ export {
 } from "./pdf-measure.js";
 export const PDF_CLIENT_VERSION = "0.0.0";
 export type { WaypointTable } from "./waypoint-table.js";
+export { MAX_LEG_TABLE_ROWS, type LegTable } from "./leg-table.js";
