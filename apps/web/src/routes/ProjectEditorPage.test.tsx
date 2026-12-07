@@ -38,12 +38,16 @@ vi.mock("../components/BasemapOptions", () => ({
     return <div data-testid="basemap-probe" />;
   },
 }));
-vi.mock("../components/GenerateButton", () => ({
-  GenerateButton: (props: { options: RenderOptionsState }) => {
+vi.mock("../components/GenerateButton", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../components/GenerateButton")>();
+  return {
+  ...actual,
+  GenerateButton: (props: { options: RenderOptionsState; projectId: string; disabled?: boolean }) => {
     seen.generate.push(props);
-    return <div data-testid="generate-probe" />;
+    return <actual.GenerateButton {...props} />;
   },
-}));
+  };
+});
 // The map is maplibre and needs WebGL; nothing here is about it.
 vi.mock("../components/MapPreview", () => ({ MapPreview: () => <div /> }));
 
@@ -63,6 +67,7 @@ const PROJECT: Project = {
   mapTier: null,
   worksheet: false,
   worksheetLandmarks: false,
+  challenge: false,
 };
 
 const { api } = await import("../api/client");
@@ -127,6 +132,60 @@ describe("ProjectEditorPage wires page setup", () => {
     const landscape = estimate(seen.pageSetup.at(-1)!.value);
     expect(portrait).toBeGreaterThan(0);
     expect(landscape).toBeGreaterThan(0);
+  });
+});
+
+describe("ProjectEditorPage wires Explorer Challenge", () => {
+  it("T06: starts unchecked and saves the choice when clicked", async () => {
+    vi.spyOn(api.locations, "list").mockResolvedValue([
+      { id: "a", projectId: "p1", name: "First", lng: -96.7, lat: 40.8, label: "L1" },
+      { id: "b", projectId: "p1", name: "Second", lng: -96.68, lat: 40.81, label: "L2" },
+    ] as never);
+    const patch = vi.spyOn(api.projects, "patch").mockImplementation(async (p, changes) => ({ ...p, ...changes }));
+    await renderEditor();
+    const checkbox = screen.getByRole("checkbox", { name: /explorer challenge/i }) as HTMLInputElement;
+    expect(checkbox.checked).toBe(false);
+    fireEvent.click(checkbox);
+    await waitFor(() => expect(patch).toHaveBeenCalledWith(expect.anything(), { challenge: true }));
+    expect(seen.generate.at(-1)!.options.challenge).toBe(true);
+  });
+
+  it("T07: loads a saved challenge as checked", async () => {
+    vi.spyOn(api.projects, "get").mockResolvedValue({ ...PROJECT, challenge: true });
+    await renderEditor();
+    expect((screen.getByRole("checkbox", { name: /explorer challenge/i }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("T08: explains and disables the choice at level 4 and with fewer than two locations", async () => {
+    vi.spyOn(api.projects, "get").mockResolvedValue({ ...PROJECT, mapTier: 4 });
+    await renderEditor();
+    expect((screen.getByRole("checkbox", { name: /explorer challenge/i }) as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText("Not available at level 4.")).toBeTruthy();
+
+    cleanup();
+    vi.spyOn(api.projects, "get").mockResolvedValue(PROJECT);
+    vi.spyOn(api.locations, "list").mockResolvedValue([{ id: "a", projectId: "p1", name: "Only", lng: -96.7, lat: 40.8, label: "L1" }] as never);
+    await renderEditor();
+    expect((screen.getByRole("checkbox", { name: /explorer challenge/i }) as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText("Needs at least two locations.")).toBeTruthy();
+  });
+
+  it("T09: clicking Generate sends challenge in the render request", async () => {
+    vi.spyOn(api.locations, "list").mockResolvedValue([
+      { id: "a", projectId: "p1", name: "First", lng: -96.7, lat: 40.8, label: "L1" },
+      { id: "b", projectId: "p1", name: "Second", lng: -96.68, lat: 40.81, label: "L2" },
+    ] as never);
+    vi.spyOn(api.projects, "get").mockResolvedValue({ ...PROJECT, challenge: true });
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => String(url).includes("/render")
+      ? new Response(JSON.stringify({ generatedPdfId: "pdf1", status: "Pending", downloadUrl: "/download", statusUrl: "/status" }), { status: 202, headers: { "Content-Type": "application/json" } })
+      : new Response(JSON.stringify({ id: "pdf1", status: "Completed", errorMessage: null }), { status: 200, headers: { "Content-Type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("open", vi.fn());
+    await renderEditor();
+    fireEvent.click(screen.getByRole("button", { name: /generate atlas pdf/i }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url.includes("/render"))).toBe(true));
+    const renderCall = fetchMock.mock.calls.find(([url]) => url.includes("/render"))!;
+    expect(JSON.parse(String(renderCall[1]?.body))).toMatchObject({ tier: 1, challenge: true });
   });
 });
 

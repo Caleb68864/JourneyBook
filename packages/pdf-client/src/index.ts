@@ -10,7 +10,7 @@
 
 import { renderToBuffer, renderToFile } from "@react-pdf/renderer";
 import { createElement } from "react";
-import type { AtlasContract, AtlasOverview, PlacedLandmark, UsngGridOverlay } from "@journeybook/atlas-core";
+import type { AtlasContract, AtlasOverview, PageChallenge, PlacedLandmark, UsngGridOverlay } from "@journeybook/atlas-core";
 import { AtlasDocument, type RouteOverlay } from "./AtlasDocument.js";
 import { CalibrationDocument } from "./CalibrationDocument.js";
 
@@ -69,6 +69,10 @@ export interface RenderPdfOptions {
   norths?: Record<string, PageNorths>;
   /** Azimuth worksheet + answer key pages appended after the map pages (Stage 6B Level 4). */
   worksheet?: { legs: WorksheetLeg[]; model?: string };
+  /** Optional table of supplied stops and USNG coordinates after the map pages. */
+  waypointTable?: WaypointTable;
+  /** Explorer Challenge questions and their appended answer key. */
+  challenge?: { level: 1 | 2 | 3; pages: PageChallenge[] };
 }
 
 function documentElement(options: RenderPdfOptions) {
@@ -92,6 +96,8 @@ function documentElement(options: RenderPdfOptions) {
     locatorInset: options.locatorInset ?? false,
     norths: options.norths,
     worksheet: options.worksheet,
+    waypointTable: options.waypointTable,
+    challenge: options.challenge,
   });
 }
 
@@ -121,6 +127,7 @@ export async function renderCalibrationPdfToFile(outputPath: string): Promise<st
 
 import type { PageNorths } from "./AtlasDocument.js";
 import type { WorksheetLeg } from "@journeybook/atlas-core";
+import type { WaypointTable } from "./waypoint-table.js";
 
 export {
   AtlasDocument,
@@ -148,3 +155,4 @@ export {
   type MeasuredText,
 } from "./pdf-measure.js";
 export const PDF_CLIENT_VERSION = "0.0.0";
+export type { WaypointTable } from "./waypoint-table.js";

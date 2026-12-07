@@ -27,12 +27,15 @@ import {
   type ThreeNorths,
   type UsngGridOverlay,
   type WorksheetLeg,
+  type PageChallenge,
   formatEastWest,
   gridName,
 } from "@journeybook/atlas-core";
 import { brand, PIN_SHAPES, resolvePinShape, resolvePinColor } from "@journeybook/ui";
 import type { PinStyle } from "@journeybook/atlas-core";
 import { Fragment, type ReactNode } from "react";
+import { WaypointTablePages, type WaypointTable } from "./waypoint-table.js";
+import { ChallengeAnswerKeyPages, ChallengeBox } from "./challenge-pages.js";
 
 // Brand token aliases for furniture styling — values come from @journeybook/ui/tokens.
 const INK = brand.ink;
@@ -951,6 +954,7 @@ function AtlasPageView({
   cropMarks,
   locatorInset,
   norths,
+  challenge,
 }: {
   page: AtlasPage;
   contract: AtlasContract;
@@ -975,6 +979,8 @@ function AtlasPageView({
   locatorInset?: boolean;
   /** Tier 4: this page's three norths (or why there are none) for the declination diagram. */
   norths?: PageNorths;
+  /** Challenge assigned to this page, replacing its notes block. */
+  challenge?: PageChallenge;
 }) {
   const showTier2 = page.tier >= 2;
   const showTier4 = page.tier >= 4 && norths !== undefined;
@@ -1065,7 +1071,9 @@ function AtlasPageView({
 
         {/* The notes block is reserved whether or not it is drawn, so turning
             notes off cannot change the map box (and with it the printed scale). */}
-        {notes ? (
+        {challenge ? (
+          <ChallengeBox challenge={challenge} />
+        ) : notes ? (
           <NotesArea notes={page.notes} />
         ) : (
           <View style={{ height: FURNITURE.notesBlock, flexShrink: 0 }} />
@@ -1531,6 +1539,8 @@ export function AtlasDocument({
   locatorInset = false,
   norths,
   worksheet,
+  waypointTable,
+  challenge,
 }: {
   contract: AtlasContract;
   title: string;
@@ -1579,6 +1589,10 @@ export function AtlasDocument({
   norths?: Record<string, PageNorths>;
   /** Azimuth worksheet and answer key appended after the map pages, when there are legs. */
   worksheet?: { legs: WorksheetLeg[]; model?: string };
+  /** Supplied waypoint labels and USNG strings, appended after the map pages. */
+  waypointTable?: WaypointTable;
+  /** Explorer Challenge questions and their appended answer key. */
+  challenge?: { level: 1 | 2 | 3; pages: PageChallenge[] };
 }) {
   // Front matter (title page, overview, then TOC) precedes the content pages and shifts their
   // physical page numbers. Both are computed from the same offset so the TOC, the
@@ -1633,10 +1647,17 @@ export function AtlasDocument({
           cropMarks={cropMarks}
           locatorInset={locatorInset}
           norths={norths?.[page.id]}
+          challenge={challenge?.pages.find((entry) => entry.pageIds.includes(page.id))}
         />
       ))}
+      {waypointTable && waypointTable.rows.length > 0 ? (
+        <WaypointTablePages bookTitle={title} table={waypointTable} />
+      ) : null}
       {worksheet && worksheet.legs.length > 0 ? (
         <WorksheetPages title={title} legs={worksheet.legs} {...(worksheet.model ? { model: worksheet.model } : {})} />
+      ) : null}
+      {challenge && challenge.pages.length > 0 ? (
+        <ChallengeAnswerKeyPages title={title} level={challenge.level} pages={challenge.pages} />
       ) : null}
     </Document>
   );

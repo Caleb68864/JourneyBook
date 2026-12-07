@@ -156,6 +156,7 @@ const renderBodySchema = {
     locatorInset: { type: "boolean" },
     worksheet: { type: "boolean" },
     worksheetLandmarks: { type: "boolean" },
+    challenge: { type: "boolean" },
     worksheetLegs: {
       type: "array",
       maxItems: 50,

@@ -194,7 +194,8 @@ public class WorkerWirePayloadParityTests
         LocatorInset: true,
         Worksheet: true,
         WorksheetLandmarks: true,
-        WorksheetLegs: [new RenderWorksheetLegDto("L1", "Water tower")]);
+        WorksheetLegs: [new RenderWorksheetLegDto("L1", "Water tower")],
+        Challenge: true);
 
     /// <summary>Captures POST bodies and answers the job protocol so the call completes.</summary>
     private sealed class CapturePostHandler(List<string> bodies) : HttpMessageHandler
@@ -393,5 +394,14 @@ public class WorkerWirePayloadParityTests
         var payload = await SerializedPayloadFieldsAsync();
         var pascal = payload.Where(f => char.IsUpper(f[0])).ToList();
         Assert.True(pascal.Count == 0, $"PascalCase on the wire: {string.Join(", ", pascal)}");
+    }
+
+    [Fact]
+    public async Task T05_parity_includes_the_challenge_field()
+    {
+        var schema = ParseWorkerSchemaFields();
+        var payload = await SerializedPayloadFieldsAsync();
+        Assert.Contains("challenge", schema);
+        Assert.Contains("challenge", payload);
     }
 }

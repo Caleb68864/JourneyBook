@@ -185,3 +185,7 @@ docs/*
 !docs/print-resolution.md
 !docs/page-count.md
 pins-check.png
+
+# Luna spec runner (project/specs)
+project/specs/state/
+project/specs/logs/

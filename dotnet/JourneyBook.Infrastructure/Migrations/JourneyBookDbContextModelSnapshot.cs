@@ -311,6 +311,10 @@ namespace JourneyBook.Infrastructure.Migrations
                     b.Property<bool>("Worksheet")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("Challenge")
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<bool>("WorksheetLandmarks")
                         .HasColumnType("boolean");
 

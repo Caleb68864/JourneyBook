@@ -100,7 +100,8 @@ public class HttpRenderWorkerClient(HttpClient http, RenderWorkerPollOptions? po
         bool? LocatorInset = null,
         bool? Worksheet = null,
         bool? WorksheetLandmarks = null,
-        WorkerWorksheetLeg[]? WorksheetLegs = null);
+        WorkerWorksheetLeg[]? WorksheetLegs = null,
+        bool? Challenge = null);
 
     private sealed record WorkerWorksheetLeg(string From, string To);
 
@@ -224,7 +225,8 @@ public class HttpRenderWorkerClient(HttpClient http, RenderWorkerPollOptions? po
                 WorksheetLandmarks: request.WorksheetLandmarks ? true : null,
                 WorksheetLegs: request.WorksheetLegs is { Count: > 0 } legs
                     ? legs.Select(l => new WorkerWorksheetLeg(l.From, l.To)).ToArray()
-                    : null);
+                    : null,
+                Challenge: request.Challenge ? true : null);
         }
 
         if (request.Locations.Count > 0)
@@ -264,7 +266,8 @@ public class HttpRenderWorkerClient(HttpClient http, RenderWorkerPollOptions? po
                 WorksheetLandmarks: request.WorksheetLandmarks ? true : null,
                 WorksheetLegs: request.WorksheetLegs is { Count: > 0 } legs
                     ? legs.Select(l => new WorkerWorksheetLeg(l.From, l.To)).ToArray()
-                    : null);
+                    : null,
+                Challenge: request.Challenge ? true : null);
         }
 
         throw new InvalidOperationException(

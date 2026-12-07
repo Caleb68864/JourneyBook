@@ -15,6 +15,18 @@ import {
  * fail.
  */
 describe("toRenderRequestBody", () => {
+  it("T01: defaults challenge off and omits it from the request", () => {
+    expect(DEFAULT_RENDER_OPTIONS.challenge).toBe(false);
+    expect(toRenderRequestBody(DEFAULT_RENDER_OPTIONS)).not.toHaveProperty("challenge");
+  });
+
+  it("T02: sends challenge at levels 1 to 3 but omits it at level 4", () => {
+    for (const tier of [1, 2, 3] as const) {
+      expect(toRenderRequestBody({ ...DEFAULT_RENDER_OPTIONS, tier, challenge: true })).toMatchObject({ challenge: true });
+    }
+    expect(toRenderRequestBody({ ...DEFAULT_RENDER_OPTIONS, tier: 4, challenge: true })).not.toHaveProperty("challenge");
+  });
+
   /**
    * [CONTROL] Opening the panel and touching nothing must produce exactly the
    * request the app sent before any of these controls existed: basemap on, and
@@ -159,6 +171,11 @@ describe("toRenderRequestBody, Stage 1D furniture", () => {
 });
 
 describe("toRenderRequestBody, worksheet extras", () => {
+  it("T10: leaves existing worksheet choices unchanged", () => {
+    expect(toRenderRequestBody({ ...DEFAULT_RENDER_OPTIONS, tier: 4, worksheet: true })).toMatchObject({ worksheet: true });
+    expect(toRenderRequestBody({ ...DEFAULT_RENDER_OPTIONS, tier: 4, worksheet: false })).not.toHaveProperty("worksheet");
+  });
+
   it("[BEHAVIORAL] sends landmark legs and hand-picked legs only with the worksheet", () => {
     const legs = [{ from: "L1", to: "Water Tower" }];
     expect(toRenderRequestBody({ ...DEFAULT_RENDER_OPTIONS, worksheet: true, worksheetLandmarks: true, worksheetLegs: legs })).toMatchObject({

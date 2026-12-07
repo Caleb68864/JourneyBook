@@ -34,6 +34,7 @@ export interface ProjectExport {
     mapTier?: number | null;
     worksheet?: boolean;
     worksheetLandmarks?: boolean;
+    challenge?: boolean;
   };
   locations: ExportedLocation[];
 }
@@ -67,6 +68,7 @@ export function buildProjectExport(project: Project, locations: Location[]): Pro
       mapTier: project.mapTier,
       worksheet: project.worksheet,
       worksheetLandmarks: project.worksheetLandmarks,
+      challenge: project.challenge,
     },
     locations: locations.map((l) => ({
       name: l.name,
@@ -93,7 +95,7 @@ export interface ParsedProjectImport {
   /** Saved worksheet legs by position (L-number) or landmark; [] when the file has none. */
   worksheetLegs: { from: string; to: string }[];
   /** Saved render choices, present only when the file carried them. */
-  renderChoices: { mapTier?: MapTier; worksheet?: boolean; worksheetLandmarks?: boolean } | null;
+  renderChoices: { mapTier?: MapTier; worksheet?: boolean; worksheetLandmarks?: boolean; challenge?: boolean } | null;
   locations: ExportedLocation[];
 }
 
@@ -161,10 +163,11 @@ export function parseProjectImport(raw: unknown): ParsedProjectImport {
         )
       : [],
     renderChoices: (() => {
-      const c: { mapTier?: MapTier; worksheet?: boolean; worksheetLandmarks?: boolean } = {};
+      const c: { mapTier?: MapTier; worksheet?: boolean; worksheetLandmarks?: boolean; challenge?: boolean } = {};
       if (p.mapTier === 1 || p.mapTier === 2 || p.mapTier === 3 || p.mapTier === 4) c.mapTier = p.mapTier;
       if (typeof p.worksheet === "boolean") c.worksheet = p.worksheet;
       if (typeof p.worksheetLandmarks === "boolean") c.worksheetLandmarks = p.worksheetLandmarks;
+      if (typeof p.challenge === "boolean") c.challenge = p.challenge;
       return Object.keys(c).length > 0 ? c : null;
     })(),
     locations: Array.isArray(data.locations) ? (data.locations as ExportedLocation[]) : [],

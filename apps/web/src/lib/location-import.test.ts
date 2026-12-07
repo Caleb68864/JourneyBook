@@ -1,12 +1,49 @@
 import { describe, it, expect } from "vitest";
 import type { Location, Project } from "../api/client";
 import { buildProjectExport } from "./project-transfer";
-import { locationImportToCsv } from "./location-import";
+import { locationImportNotes, locationImportToCsv } from "./location-import";
+
+const threePointGpx = `<gpx><trk><name>Ridge Walk</name><trkseg><trkpt lat="40.80" lon="-96.70"><ele>360</ele></trkpt><trkpt lat="40.81" lon="-96.68"/><trkpt lat="40.80" lon="-96.66"/></trkseg></trk></gpx>`;
+const threePointKml = `<kml><Document><Placemark><name>Trailhead</name><description>Park here</description><Point><coordinates>-96.70,40.80,0</coordinates></Point></Placemark><Placemark><name>Overlook, east</name><Point><coordinates>-96.68,40.81,0</coordinates></Point></Placemark><Placemark><name>Creek</name><Point><coordinates>-96.66,40.80,0</coordinates></Point></Placemark></Document></kml>`;
 
 describe("locationImportToCsv", () => {
   it("leaves a CSV file exactly as it was", () => {
     const csv = "name,lng,lat\nTrailhead,-96.7,40.8\n";
     expect(locationImportToCsv(csv)).toBe(csv);
+  });
+
+  it("T01: converts the three point GPX fixture to the README CSV", () => {
+    expect(locationImportToCsv(threePointGpx)).toBe("name,lng,lat,notes,scale,pin,color,zoom\nRidge Walk 1,-96.7,40.8,,,,,\nRidge Walk 2,-96.68,40.81,,,,,\nRidge Walk 3,-96.66,40.8,,,,,\n");
+  });
+
+  it("T02: converts the KML fixture and quotes its comma name", () => {
+    expect(locationImportToCsv(threePointKml)).toBe("name,lng,lat,notes,scale,pin,color,zoom\nTrailhead,-96.7,40.8,Park here,,,,\n\"Overlook, east\",-96.68,40.81,,,,,\nCreek,-96.66,40.8,,,,,\n");
+  });
+
+  it("T03: selects Douglas-Peucker points and names them in order", () => {
+    const points = [[-96.70,40.80],[-96.69,40.80],[-96.68,40.81],[-96.67,40.80],[-96.66,40.80]];
+    const gpx = `<gpx><trk><name>Prairie Loop</name><trkseg>${points.map(([lon, lat]) => `<trkpt lat="${lat}" lon="${lon}"/>`).join("")}</trkseg></trk></gpx>`;
+    expect(locationImportToCsv(gpx, { trackStops: 3 })).toBe("name,lng,lat,notes,scale,pin,color,zoom\nPrairie Loop 1,-96.7,40.8,,,,,\nPrairie Loop 2,-96.68,40.81,,,,,\nPrairie Loop 3,-96.66,40.8,,,,,\n");
+  });
+
+  it("T04: keeps JSON arrays, project backups, and plain CSV behavior", () => {
+    const csv = "name,lng,lat,notes,scale,pin,color,zoom\nCamp,1,2,,,,,\n";
+    expect(locationImportToCsv(csv)).toBe(csv);
+    expect(locationImportToCsv('[{"name":"Array place","lng":1,"lat":2}]')).toContain("Array place,1,2");
+    expect(locationImportToCsv('{"project":{},"locations":[{"name":"Backup place","lng":3,"lat":4}]}')).toContain("Backup place,3,4");
+  });
+
+  it("T05: reports invalid XML roots and names a bad track point", () => {
+    expect(() => locationImportToCsv("<html/>")).toThrow("That XML file is not GPX or KML.");
+    expect(() => locationImportToCsv('<gpx><trk><trkseg><trkpt lat="x" lon="1"/></trkseg></trk></gpx>')).toThrow("trkpt 1: needs a numeric latitude and longitude in range.");
+  });
+
+  it("T06: returns track warnings and no notes for clean tracks or ordinary imports", () => {
+    const warned = '<gpx><trk><trkseg><trkpt lat="40" lon="-96"/><trkpt lat="41" lon="-95"/></trkseg></trk><wpt lat="40" lon="-96"><name>A</name></wpt><wpt lat="41" lon="-95"><name>B</name></wpt></gpx>';
+    expect(locationImportNotes(warned)).toEqual(["Ignored 2 waypoint(s): the track is used for the stops."]);
+    expect(locationImportNotes(threePointGpx)).toEqual([]);
+    expect(locationImportNotes("[]")).toEqual([]);
+    expect(locationImportNotes("name,lng,lat\nA,1,2\n")).toEqual([]);
   });
 
   it("carries every location field of a project backup, quoting what needs it", () => {

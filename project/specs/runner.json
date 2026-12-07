@@ -1,0 +1,5 @@
+{
+  "test_command": ["python3", "project/specs/run-tests.py"],
+  "test_env": {},
+  "integration_paths": "files under `packages/*/src`, `services/render-worker/src`, `apps/web/src`, `dotnet/`, `data/fixtures/tracks/` that the failing tests exercise, and the new test files named in the specs; never a test's expectation to make it pass, and never `vault/`, `docs/` or `project/specs/*.md`"
+}

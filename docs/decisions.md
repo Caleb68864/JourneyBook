@@ -14,6 +14,62 @@ Each entry follows this shape:
 
 ---
 
+## 2026-12-07 — GPX/KML import uses the existing location validation path (Decision 1)
+- Symptom: track files need to enter the atlas without introducing a second location validator.
+- Fix: Parse GPX/KML once in `atlas-core` and convert selected stops to the existing CSV importer format. This preserves the C# importer's all-or-nothing validation.
+- Surfaces: `packages/atlas-core/src/track-parse.ts`, `apps/web/src/lib/location-import.ts`, `LocationService.ImportAsync`
+- Watch: Real device exports and Docker/API integration remain unverified.
+- Commit: (pending)
+
+## 2026-12-07 — Track stops use bounded Douglas-Peucker selection (Decision 2)
+- Symptom: long tracks need a manageable, representative list of atlas stops.
+- Fix: Keep the endpoints, then repeatedly retain the point furthest from its span until the requested count is reached; default to 10 and allow 2–50.
+- Surfaces: `packages/atlas-core/src/track-stops.ts`, `DEFAULT_TRACK_STOPS`, `simplifyToCount`
+- Watch: Real device GPX files remain unverified.
+- Commit: (pending)
+
+## 2026-12-07 — Waypoint-only files keep every waypoint (Decision 3)
+- Symptom: thinning waypoint-only files could silently discard named places; mixed files also need a clear source of stops.
+- Fix: Keep all waypoints in file order when no line exists. When a track or route line exists, use it and warn that accompanying waypoints are ignored.
+- Surfaces: `packages/atlas-core/src/track-parse.ts`, `packages/atlas-core/src/track-stops.ts`
+- Watch: GPX waypoints alongside a track remain a follow-up.
+- Commit: (pending)
+
+## 2026-12-07 — CLI route corridors follow the imported track (Decision 4)
+- Symptom: corridors connected only by stop-to-stop lines can miss bends in the imported route.
+- Fix: Pass the simplified track, bounded to 200 points, through `orderedCenters` to the existing route builder. The current web/API path has no polyline field and still connects imported stops directly.
+- Surfaces: `packages/render-cli/src/track.ts`, `buildRouteAtlas`, `orderedCenters`
+- Watch: Carry the polyline through the API route path.
+- Commit: (pending)
+
+## 2026-12-07 — Explorer Challenge is limited to Levels 1–3 (Decision 5)
+- Symptom: Level 4 teaching text has not had the owner's review.
+- Fix: Support Levels 1–3 and reject a challenge request at Level 4. Level 4 waits for the owner's spot-check of the teaching text.
+- Surfaces: `packages/atlas-core/src/challenge.ts`, `packages/render-cli/src/cli.ts`, `ChallengeLevel`
+- Watch: **Owner may revisit.** Do not enable Level 4 before the text spot-check.
+- Commit: (pending)
+
+## 2026-12-07 — Challenge questions pair consecutive stops (Decision 6)
+- Symptom: Every challenge question must be answerable from the map page where it appears.
+- Fix: Each stop page asks about its next consecutive stop; the last stop has no challenge box.
+- Surfaces: `packages/atlas-core/src/challenge.ts`, `challengeStops`, `buildChallenges`
+- Watch: **Owner may revisit.** Non-consecutive stop pairs remain a possible follow-up.
+- Commit: (pending)
+
+## 2026-12-07 — Challenge boxes use the reserved notes area (Decision 7)
+- Symptom: Adding page furniture must preserve the printed map scale and map box.
+- Fix: Put the challenge in the existing 66 pt notes slot and omit notes lines on that page. PDF read-back tests verify unchanged map boxes and image placements.
+- Surfaces: `packages/pdf-client/src/challenge-pages.tsx`, `FURNITURE.notesBlock`, `mapBoxOf`
+- Watch: Physical printing has not been verified.
+- Commit: (pending)
+
+## 2026-12-07 — The saved challenge choice defaults off (Decision 8)
+- Symptom: Projects need to remember whether the optional challenge was selected.
+- Fix: Add a project boolean `challenge`, default false, following the saved worksheet choice pattern.
+- Surfaces: `Project.Challenge`, `RenderInput.challenge`, `apps/web/src/lib/render-options.ts`
+- Watch: The database migration has not been applied to real PostGIS.
+- Commit: (pending)
+
 ## 2026-06-24 — Install decision log enforcement
 - Symptom: No structured record of why changes were made across this repo's history.
 - Fix: Installed pre-commit decision-log enforcement per forge-init Step 6g (mixed Node/TS + .NET filter).

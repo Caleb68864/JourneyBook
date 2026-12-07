@@ -27,6 +27,7 @@ const PROJECT: Project = {
   mapTier: null,
   worksheet: false,
   worksheetLandmarks: false,
+  challenge: false,
 };
 
 /** Echo the request back as an API project so normalizeProject has something real. */
@@ -100,6 +101,21 @@ describe("api.projects.rename", () => {
 });
 
 describe("project normalization", () => {
+  it("T03: maps API challenge true and defaults an absent field to false", async () => {
+    const fetchMock = vi.fn(async (_url: string) => new Response(JSON.stringify({
+      ...PROJECT, extent: { west: -98, south: 41, east: -97, north: 42 }, challenge: true,
+    }), { status: 200, headers: { "Content-Type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect((await api.projects.get("p1")).challenge).toBe(true);
+    fetchMock.mockImplementationOnce(async (_url: string) => {
+      const { challenge: _ignored, ...withoutChallenge } = PROJECT;
+      return new Response(JSON.stringify({ ...withoutChallenge, extent: { west: -98, south: 41, east: -97, north: 42 } }), {
+        status: 200, headers: { "Content-Type": "application/json" },
+      });
+    });
+    expect((await api.projects.get("p1")).challenge).toBe(false);
+  });
+
   it("carries margins back off the wire", async () => {
     stubApi();
     const updated = await api.projects.setScale(PROJECT, "1-100000");
@@ -231,6 +247,15 @@ describe("api.locations.update", () => {
 });
 
 describe("api.projects.patch and the saved worksheet and tier fields", () => {
+  it("T04: sends challenge only when the patch defines it", async () => {
+    const fetchMock = stubApi();
+    await api.projects.patch(PROJECT, { challenge: true });
+    expect(sentBody(fetchMock).challenge).toBe(true);
+    fetchMock.mockClear();
+    await api.projects.patch(PROJECT, { name: "Still Sandhills" });
+    expect(sentBody(fetchMock)).not.toHaveProperty("challenge");
+  });
+
   it("[BEHAVIORAL] sends them only when they change, so a stale copy cannot put an old value back", async () => {
     const stale = { ...PROJECT, mapTier: 2 as const, worksheet: true, worksheetLegs: [{ from: "loc:a", to: "loc:b" }] };
     const fetchMock = stubApi();
@@ -245,5 +270,16 @@ describe("api.projects.patch and the saved worksheet and tier fields", () => {
     await api.projects.patch(stale, { mapTier: 4, worksheetLandmarks: true });
     expect(sentBody(fetchMock)).toMatchObject({ mapTier: 4, worksheetLandmarks: true });
     expect(sentBody(fetchMock)).not.toHaveProperty("worksheet");
+  });
+});
+
+describe("api.projects.render challenge request", () => {
+  it("[BEHAVIORAL] carries challenge through the render request", async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify({
+      generatedPdfId: "pdf1", status: "Pending", downloadUrl: "/download", statusUrl: "/status",
+    }), { status: 202, headers: { "Content-Type": "application/json" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    await api.render.start("p1", 2, { challenge: true });
+    expect(JSON.parse(String(fetchMock.mock.calls[0]![1]!.body))).toMatchObject({ tier: 2, challenge: true });
   });
 });
