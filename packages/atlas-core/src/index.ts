@@ -26,3 +26,7 @@ export * from "./extent.js";
 export * from "./track-parse.js";
 export * from "./track-stops.js";
 export * from "./challenge.js";
+export * from "./trip-yaml.js";
+export * from "./trip-schema.js";
+export * from "./trip-plan.js";
+export * from "./trip-summary.js";

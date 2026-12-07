@@ -1,0 +1,36 @@
+# Example trip with public towns only; coordinates are approximate town centres.
+# Run: node packages/render-cli/dist/cli.js trip data/trips/central-nebraska-example.yaml --dry-run
+# Then: node packages/render-cli/dist/cli.js trip data/trips/central-nebraska-example.yaml --out trip.pdf --basemap
+# A real trip with home addresses belongs outside this repository.
+# Keys: title names the book; tier sets map detail; kids enables challenges; route lists stops;
+# places gives public coordinates and optional city kind; legs lists from/to, roads and via points.
+title: Central Nebraska Loop
+tier: 3
+kids: { challenges: true }
+route: [Fullerton NE, Palmer NE, Grand Island NE, Aurora NE, Hampton NE, Harvard NE, Hastings NE, Grand Island NE]
+places:
+  - { name: Fullerton NE, lat: 41.3628, lon: -97.9692 }
+  - { name: Palmer NE, lat: 41.2225, lon: -98.2581 }
+  - { name: Grand Island NE, kind: city, lat: 40.9250, lon: -98.3420 }
+  - { name: Aurora NE, lat: 40.8672, lon: -98.0045 }
+  - { name: Hampton NE, lat: 40.8806, lon: -97.8878 }
+  - { name: Harvard NE, lat: 40.6200, lon: -98.0967 }
+  - { name: Hastings NE, kind: city, lat: 40.5863, lon: -98.3887 }
+legs:
+  - { from: Fullerton NE, to: Palmer NE, roads: [NE-22] }
+  - { from: Palmer NE, to: Grand Island NE, roads: [NE-11, US-281] }
+  - { from: Grand Island NE, to: Aurora NE, roads: [US-34] }
+  - from: Aurora NE
+    to: Hampton NE
+    roads: [NE-14, I-80]
+    via:
+      - { label: I-80 exit 332, lat: 40.8220, lon: -97.9969 }
+      - { label: I-80 exit 338, lat: 40.8211, lon: -97.8826 }
+  - from: Hampton NE
+    to: Harvard NE
+    roads: [I-80, NE-14]
+    via:
+      - { label: I-80 exit 338, lat: 40.8211, lon: -97.8826 }
+      - { label: I-80 exit 332, lat: 40.8220, lon: -97.9969 }
+  - { from: Harvard NE, to: Hastings NE, roads: [US-6, US-34] }
+  - { from: Hastings NE, to: Grand Island NE, roads: [US-281] }

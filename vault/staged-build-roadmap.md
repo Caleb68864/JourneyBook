@@ -864,6 +864,8 @@ Nice-to-haves from the same pass:
 
 ## Stage 10: Post-MVP Paths
 
+- [ ] **Trip atlas (CLI) — integrated and merged.** The trip file schema and validator, YAML subset, stop kinds and zooms, coverage-walk corridors, leg table, page estimate and budget warning, offline places-list converter, Census lookup with mocked tests, and public example trip have test coverage; the complete TypeScript suites passed. Specs 06 and 07 retain `partial` results. Example: 25 PDF pages (21 map, 3 front, 1 answer key); no-basemap render 1.88 seconds. The 2026 Census places list is committed (`data/places/us-places.tsv`); the owner's private trip (kept outside the repo) renders to 29 pages with basemap. **Not verified:** a printed copy. Follow-ups: web/API wiring (trip model, worker wire, editor); road routing for legs (routing-server decision pending); a closer scale than 1:24,000 if wanted; several challenge levels in one book.
+
 Consider after the PDF workflow is proven:
 - Reusable offline region packages; route-shaped atlases; kid challenge pages; compass lessons; UTM/MGRS overlays.
 - User accounts or remote access (the deferred auth path).

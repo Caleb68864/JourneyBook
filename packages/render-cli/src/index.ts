@@ -13,6 +13,7 @@ export {
   planAtlasRender,
   RenderCancelledError,
   NON_WIRE_INPUT_FIELDS,
+  buildRouteOverlays,
   type RenderAtlasInput,
   type RenderAtlasResult,
   type DeliveredDpi,
@@ -22,6 +23,7 @@ export {
   type AssembledAtlas,
   type RenderPlan,
   type RenderPlanPage,
+  type PrebuiltAtlas,
 } from "./render.js";
 export { loadLocationsFile, parseLocationsCsv, parseLocationsJson } from "./locations.js";
 export {

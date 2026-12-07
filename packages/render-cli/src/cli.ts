@@ -47,6 +47,8 @@ import {
 import { loadLocationsFile } from "./locations.js";
 import { loadTrack } from "./track.js";
 import { DEFAULT_PACKAGE_MAX_TILES, buildRasterPackage, estimatePackageSize, planPackage } from "./package.js";
+import { runTrip, runTripLookup } from "./trip-cli.js";
+import { runPlacesImport } from "./places.js";
 
 const HELP = `journeybook — headless atlas renderer
 
@@ -55,6 +57,10 @@ Usage:
   journeybook validate <geometry> --scale <preset> [options]
   journeybook render   <geometry> --scale <preset> --out <file.pdf> [options] [--basemap]
   journeybook render   <geometry> --scale <preset> --dry-run [options] [--basemap]
+  journeybook trip <file.yaml|json> --out <file.pdf> [--dry-run] [--basemap] [--places <file.tsv> | --no-places]
+                              a trip atlas: stops by kind, corridor pages along each leg, a leg table (see data/trips/)
+  journeybook trip-lookup <file> --census   print US Census geocoder matches for addresses without lat/lon (network)
+  journeybook places-import --from <gazetteer.txt> --out <file.tsv>   build the offline places list
   journeybook calibration --out <file.pdf>   one-page ruler target to check a printer's scale
   journeybook cache-prune --dir <dir> [--max-mb <n>] [--max-age-days <d>]
                                                     delete tiles older than d days, then the oldest down to n MB
@@ -579,6 +585,9 @@ export async function runCli(args: readonly string[]): Promise<number> {
       return 2;
     }
   }
+  if (cmd === "trip") return runTrip(rest);
+  if (cmd === "trip-lookup") return runTripLookup(rest);
+  if (cmd === "places-import") return runPlacesImport(rest);
   if (cmd === "validate") {
     try {
       const contract = contractFromArgs(rest);

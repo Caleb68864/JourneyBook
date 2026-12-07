@@ -290,6 +290,9 @@ namespace JourneyBook.Infrastructure.Migrations
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
 
+                    b.Property<bool>("Challenge")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -310,10 +313,6 @@ namespace JourneyBook.Infrastructure.Migrations
 
                     b.Property<bool>("Worksheet")
                         .HasColumnType("boolean");
-
-                    b.Property<bool>("Challenge")
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false);
 
                     b.Property<bool>("WorksheetLandmarks")
                         .HasColumnType("boolean");
