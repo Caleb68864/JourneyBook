@@ -9,7 +9,20 @@
  * cannot be imported here because it is the Node side of the render path.
  */
 
+import { looksLikeTrackFile, parseTrackFile, trackToLocationCsv } from "@journeybook/atlas-core";
+
 const CSV_HEADER = "name,lng,lat,notes,scale,pin,color,zoom";
+
+/** Converts supported track files to the same CSV sent to the location importer. */
+export function locationImportToCsv(text: string, options?: { trackStops?: number }): string {
+  if (looksLikeTrackFile(text)) return trackToLocationCsv(parseTrackFile(text), options?.trackStops);
+  return locationImportNonTrackToCsv(text);
+}
+
+/** Returns parser warnings so a successful import can explain ignored track data. */
+export function locationImportNotes(text: string): string[] {
+  return looksLikeTrackFile(text) ? parseTrackFile(text).warnings : [];
+}
 
 type Loose = Record<string, unknown>;
 
@@ -61,7 +74,7 @@ function entryToCsvRow(entry: unknown, where: string): string {
 }
 
 /** The file's text as import CSV. Anything that does not open like JSON is already CSV. */
-export function locationImportToCsv(text: string): string {
+function locationImportNonTrackToCsv(text: string): string {
   const head = text.replace(/^\uFEFF/, "").trimStart();
   if (!head.startsWith("[") && !head.startsWith("{")) return text;
 

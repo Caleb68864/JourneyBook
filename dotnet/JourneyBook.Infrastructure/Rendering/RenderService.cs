@@ -74,6 +74,9 @@ public class RenderService(
         if (WorksheetError(request, project) is { } worksheetError)
             return new RenderServiceResult(RenderOutcome.InvalidParameters, Error: worksheetError);
 
+        if (ChallengeError(request, project) is { } challengeError)
+            return new RenderServiceResult(RenderOutcome.InvalidParameters, Error: challengeError);
+
         var grid = project.PageGrid;
         var scalePresetId = grid?.ScalePresetId ?? "usgs-7-5-min";
         var orientation = grid?.Orientation.ToString() ?? "Portrait";
@@ -197,7 +200,8 @@ public class RenderService(
             LocatorInset: request.LocatorInset,
             Worksheet: request.Worksheet,
             WorksheetLandmarks: request.WorksheetLandmarks,
-            WorksheetLegs: request.WorksheetLegs);
+            WorksheetLegs: request.WorksheetLegs,
+            Challenge: request.Challenge);
 
         // 5. Register the cancel channel BEFORE queueing, so there is no window in
         //    which an accepted render cannot be cancelled. A job can wait behind
@@ -295,6 +299,17 @@ public class RenderService(
                 }
             }
         }
+        return null;
+    }
+
+    /// <summary>Checks the level and stop-count limits before accepting a challenge render.</summary>
+    public static string? ChallengeError(RenderProjectRequest request, Domain.Entities.Project project)
+    {
+        if (!request.Challenge) return null;
+        if (request.Tier == 4)
+            return "The Explorer Challenge is for levels 1 to 3: use tier 1, 2 or 3.";
+        if (project.Locations.Count < 2)
+            return "The Explorer Challenge needs at least two locations.";
         return null;
     }
 }

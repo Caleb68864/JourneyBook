@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Location } from "../api/client";
-import { locationImportToCsv } from "../lib/location-import";
+import { locationImportNotes, locationImportToCsv } from "../lib/location-import";
 import { PinEditor } from "./PinEditor";
 
 interface ScalePresetOption {
@@ -74,6 +74,7 @@ export function LocationList({
   const [error, setError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [importMsg, setImportMsg] = useState<string | null>(null);
+  const [trackStops, setTrackStops] = useState("10");
 
   const projectScaleLabel =
     scalePresets.find((s) => s.id === projectScaleId)?.label ?? projectScaleId;
@@ -100,8 +101,15 @@ export function LocationList({
     setError(null);
     setImporting(true);
     try {
-      const count = await onImport(locationImportToCsv(await file.text()));
-      setImportMsg(`Imported ${count} location${count === 1 ? "" : "s"}.`);
+      const text = await file.text();
+      const isTrack = /^(?:\uFEFF\s*)?</.test(text);
+      const stopCount = Number(trackStops);
+      if (isTrack && (!Number.isInteger(stopCount) || stopCount < 2 || stopCount > 50)) {
+        throw new Error("Stops must be a whole number from 2 to 50.");
+      }
+      const count = await onImport(locationImportToCsv(text, { trackStops: stopCount }));
+      const notes = locationImportNotes(text);
+      setImportMsg([`Imported ${count} location${count === 1 ? "" : "s"}.`, ...notes].join(" "));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to import locations.");
     } finally {
@@ -143,10 +151,10 @@ export function LocationList({
               focusable, and a <label> is never in the tab order — CSV import could
               not be reached at all without a mouse. */}
           <label className="cursor-pointer font-mono text-[11px] uppercase tracking-widest text-forest-700 underline hover:text-forest-600 focus-within:ring-2 focus-within:ring-forest-700">
-            {importing ? "Importing…" : "Import CSV or backup"}
+            {importing ? "Importing…" : "Import CSV, JSON, GPX or KML"}
             <input
               type="file"
-              accept=".csv,text/csv,.json,application/json"
+              accept=".csv,text/csv,.json,application/json,.gpx,application/gpx+xml,.kml,application/vnd.google-earth.kml+xml,text/xml,application/xml"
               onChange={(e) => void handleImportFile(e)}
               disabled={importing}
               className="sr-only"
@@ -162,6 +170,11 @@ export function LocationList({
             </button>
           )}
         </div>
+      </div>
+      <div className="flex flex-col gap-1 font-mono text-[11px] text-bark-600">
+        <label htmlFor="track-stop-count">Stops from a track file</label>
+        <input id="track-stop-count" type="number" min={2} max={50} step={1} value={trackStops} onChange={(e) => setTrackStops(e.target.value)} className="w-24 border border-bark-300 bg-cream-50 px-2 py-1" />
+        <span>Used for GPX and KML files: how many stops to pick along the track.</span>
       </div>
       {/* "Imported N locations" arrives after an upload whose progress the user
           cannot see; without a live region it is announced to nobody. */}

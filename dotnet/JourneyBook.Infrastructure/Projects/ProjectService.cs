@@ -70,6 +70,7 @@ public class ProjectService(JourneyBookDbContext db, GeneratedPdfArtifacts artif
             project.MapTier = tier is >= 1 and <= 4 ? tier : throw new ProjectValidationException($"Map tier must be 1–4 (got {tier}).");
         if (request.Worksheet is { } worksheet) project.Worksheet = worksheet;
         if (request.WorksheetLandmarks is { } worksheetLandmarks) project.WorksheetLandmarks = worksheetLandmarks;
+        ApplyChallenge(project, request.Challenge);
         project.UpdatedAt = DateTimeOffset.UtcNow;
         project.PageGrid ??= new AtlasPageGrid { ScalePresetId = request.ScalePresetId };
         project.PageGrid.ScalePresetId = request.ScalePresetId;
@@ -118,6 +119,7 @@ public class ProjectService(JourneyBookDbContext db, GeneratedPdfArtifacts artif
             AtlasDate = source.AtlasDate,
             MapTier = source.MapTier,
             Worksheet = source.Worksheet,
+            Challenge = source.Challenge,
             WorksheetLandmarks = source.WorksheetLandmarks,
             CreatedAt = now,
             UpdatedAt = now,
@@ -271,7 +273,14 @@ public class ProjectService(JourneyBookDbContext db, GeneratedPdfArtifacts artif
             p.WorksheetLegs.Select(l => new WorksheetLegDto(l.From, l.To)).ToList(),
             p.MapTier,
             p.Worksheet,
-            p.WorksheetLandmarks);
+            p.WorksheetLandmarks,
+            p.Challenge);
+    }
+
+    /// <summary>Applies a saved challenge preference; tier validation belongs to rendering.</summary>
+    internal static void ApplyChallenge(Project project, bool? challenge)
+    {
+        if (challenge is { } value) project.Challenge = value;
     }
 
     /// <summary>

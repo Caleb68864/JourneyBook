@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import { parseTrackFile } from "./track-parse.js";
+import { pickStops, simplifyToCount, stopsToCsv, trackPath, trackToLocationCsv } from "./track-stops.js";
+import type { ParsedTrack, TrackPoint } from "./track-parse.js";
+
+const line: TrackPoint[] = [
+  { lng: -96.70, lat: 40.80 }, { lng: -96.69, lat: 40.80 }, { lng: -96.68, lat: 40.81 },
+  { lng: -96.67, lat: 40.80 }, { lng: -96.66, lat: 40.80 },
+];
+const track = (points: TrackPoint[], name = "Ridge Walk"): ParsedTrack => ({ format: "gpx", kind: "track", name, line: points, waypoints: [], warnings: [] });
+const gpx = `<gpx><trk><name>Ridge Walk</name><trkseg><trkpt lat="40.80" lon="-96.70"><ele>360</ele></trkpt><trkpt lat="40.81" lon="-96.68"/><trkpt lat="40.80" lon="-96.66"/></trkseg></trk></gpx>`;
+const kml = `<kml><Document><Placemark><name>Trailhead</name><description>Park here</description><Point><coordinates>-96.70,40.80,0</coordinates></Point></Placemark><Placemark><name>Overlook, east</name><Point><coordinates>-96.68,40.81,0</coordinates></Point></Placemark><Placemark><name>Creek</name><Point><coordinates>-96.66,40.80,0</coordinates></Point></Placemark></Document></kml>`;
+function parseCsvLine(row: string): string[] {
+  const out: string[] = []; let field = "", quoted = false;
+  for (let i = 0; i < row.length; i++) { const c = row[i]!; if (quoted) { if (c === '"' && row[i + 1] === '"') { field += '"'; i++; } else if (c === '"') quoted = false; else field += c; } else if (c === '"') quoted = true; else if (c === ",") { out.push(field); field = ""; } else field += c; }
+  out.push(field); return out;
+}
+
+describe("track stops", () => {
+  it("T01: five-point simplification counts", () => {
+    expect(simplifyToCount(line, 2)).toEqual([0, 4]); expect(simplifyToCount(line, 3)).toEqual([0, 2, 4]); expect(simplifyToCount(line, 10)).toEqual([0, 1, 2, 3, 4]);
+  });
+  it("T02: colinear ties keep lowest indexes", () => {
+    const three = [0, 1, 2].map(x => ({ lng: x, lat: 0 })); const five = [0, 1, 2, 3, 4].map(x => ({ lng: x, lat: 0 }));
+    expect(simplifyToCount(three, 3)).toEqual([0, 1, 2]); expect(simplifyToCount(five, 3)).toEqual([0, 1, 4]);
+  });
+  it("T03: deterministic sine selection and bounded large-line work", () => {
+    const wave = (n: number) => Array.from({ length: n }, (_, i) => ({ lng: i / 10000, lat: Math.sin(i / 20) / 10000 }));
+    const small = wave(1000), selected = simplifyToCount(small, 12);
+    expect(selected).toHaveLength(12); expect(selected[0]).toBe(0); expect(selected.at(-1)).toBe(999); expect(new Set(selected).size).toBe(12); expect(simplifyToCount(small, 12)).toEqual(selected);
+    const start = performance.now(); expect(simplifyToCount(wave(100000), 50)).toHaveLength(50); expect(performance.now() - start).toBeLessThan(1500);
+  });
+  it("T04: GPX fixture produces the exact CSV", () => {
+    expect(trackToLocationCsv(parseTrackFile(gpx))).toBe("name,lng,lat,notes,scale,pin,color,zoom\nRidge Walk 1,-96.7,40.8,,,,,\nRidge Walk 2,-96.68,40.81,,,,,\nRidge Walk 3,-96.66,40.8,,,,,\n");
+  });
+  it("T05: KML waypoints preserve names and descriptions", () => {
+    expect(trackToLocationCsv(parseTrackFile(kml))).toBe('name,lng,lat,notes,scale,pin,color,zoom\nTrailhead,-96.7,40.8,Park here,,,,\n"Overlook, east",-96.68,40.81,,,,,\nCreek,-96.66,40.8,,,,,\n');
+  });
+  it("T06: selected stops use source indexes and sequential names", () => {
+    expect(stopsToCsv(pickStops(track(line), 3))).toBe("name,lng,lat,notes,scale,pin,color,zoom\nRidge Walk 1,-96.7,40.8,,,,,\nRidge Walk 2,-96.68,40.81,,,,,\nRidge Walk 3,-96.66,40.8,,,,,\n");
+    expect(pickStops(track(line), 3).map(s => s.sourceIndex)).toEqual([0, 2, 4]);
+  });
+  it("T07: stop counts are bounded whole numbers", () => {
+    for (const n of [1, 51, 2.5, Number.NaN]) expect(() => pickStops(track(line), n)).toThrow("Stops must be a whole number from 2 to 50.");
+    expect(pickStops(track(line), 2)).toHaveLength(2); expect(pickStops(track(line), 50)).toHaveLength(5);
+  });
+  it("T08: CSV quotes fields and rounds coordinates to six places", () => {
+    expect(stopsToCsv([{ name: 'He said "go"\nnorth', lng: -96.123456789, lat: 40, notes: "", sourceIndex: 0 }])).toBe('name,lng,lat,notes,scale,pin,color,zoom\n"He said ""go"" north",-96.123457,40,,,,,\n');
+  });
+  it("T09: route path is simplified or preserves waypoint order", () => {
+    expect(trackPath(track(line), 3)).toEqual([line[0], line[2], line[4]]);
+    expect(trackPath(track(Array.from({ length: 1000 }, (_, i) => ({ lng: i, lat: Math.sin(i) }))))).toHaveLength(200);
+    expect(trackPath(parseTrackFile(kml))).toEqual([{ lng: -96.7, lat: 40.8 }, { lng: -96.68, lat: 40.81 }, { lng: -96.66, lat: 40.8 }]);
+    expect(() => trackPath(track(line), 1)).toThrow("maxPoints must be at least 2.");
+  });
+  it("T10: empty stop lists cannot be imported", () => { expect(() => stopsToCsv([])).toThrow("No stops to import."); });
+  it("T11: fixture CSV rows each contain eight fields", () => {
+    for (const csv of [trackToLocationCsv(parseTrackFile(gpx)), trackToLocationCsv(parseTrackFile(kml))]) {
+      for (const row of csv.trimEnd().split("\n")) expect(parseCsvLine(row)).toHaveLength(8);
+    }
+  });
+});

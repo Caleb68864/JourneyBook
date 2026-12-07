@@ -32,6 +32,7 @@ import {
   worksheetLegs,
   worksheetLegsFor,
   geodesicDistanceMeters,
+  buildChallenges,
 } from "@journeybook/atlas-core";
 import { renderAtlasPdfToFile, type PageNorths, type RouteOverlay } from "@journeybook/pdf-client";
 import {
@@ -42,6 +43,7 @@ import {
   USGS_TOPO,
   type PanelFormat,
   type PanelPlan,
+  usngSquare,
 } from "@journeybook/map-sources";
 import { tileBaseUrlError } from "./tile-url.js";
 
@@ -117,6 +119,12 @@ export interface RenderAtlasInput {
    * `locations` centres and appended after the L# pages. Requires ≥2 locations.
    */
   route?: boolean;
+  /** Ordered imported track path used for corridor tiling when it has at least two points. */
+  routePath?: LngLat[];
+  /** Include a USNG table after the map pages; defaults to false. */
+  waypointTable?: boolean;
+  /** Track stop rows printed when waypointTable is enabled. */
+  trackWaypoints?: { label: string; name: string; usng: string }[];
   /**
    * Optional landmark markers (e.g. from Overpass) placed as per-page furniture.
    * Each page runs {@link selectPageLandmarks} to pick/declutter the markers that
@@ -152,6 +160,8 @@ export interface RenderAtlasInput {
    * consecutive locations. Needs at least two locations. Default false.
    */
   worksheet?: boolean;
+  /** Add Explorer Challenge prompts to location pages and an answer key. */
+  challenge?: boolean;
   /**
    * Also add, for each location, legs to up to three of the nearest landmarks on its own page
    * ("from your stop to the water tower"). Needs `landmarks`. Default false.
@@ -239,7 +249,7 @@ export interface RenderAtlasInput {
  * Named here rather than in the worker so there is one statement of it, next to
  * the interface it qualifies. The parity test reads this list.
  */
-export const NON_WIRE_INPUT_FIELDS: readonly string[] = ["onProgress", "signal", "cacheDir"];
+export const NON_WIRE_INPUT_FIELDS: readonly string[] = ["onProgress", "signal", "cacheDir", "routePath", "trackWaypoints", "waypointTable"];
 
 /** Where a render has got to. `page` is 0-based-exclusive: pages finished so far. */
 export interface RenderProgress {
@@ -422,6 +432,13 @@ function validateInput(input: RenderAtlasInput): void {
         }
       }
     }
+  }
+  if (input.challenge && input.tier > 3) {
+    throw new Error("Invalid challenge: the Explorer Challenge is for levels 1 to 3 (use --tier 1, 2 or 3).");
+  }
+  if (input.challenge) {
+    const locationCount = input.locations && input.locations.length > 0 ? input.locations.length : input.center ? 1 : 0;
+    if (locationCount < 2) throw new Error("Invalid challenge: it needs at least two locations (L1 and L2).");
   }
   if (input.declinationDate !== undefined) {
     // Shape AND a real day: "2026-13-01" matches the pattern, makes an invalid Date, and
@@ -852,6 +869,7 @@ export function assembleContract(input: RenderAtlasInput): AssembledAtlas {
   if (input.route && locationList.length >= 2) {
     const routeResult = buildRouteAtlas({
       stops: locationList.map((loc) => loc.center),
+      ...(input.routePath && input.routePath.length >= 2 ? { orderedCenters: input.routePath } : {}),
       scale,
       page,
       tier: input.tier,
@@ -883,6 +901,17 @@ export function assembleContract(input: RenderAtlasInput): AssembledAtlas {
 
 export async function renderAtlas(input: RenderAtlasInput): Promise<RenderAtlasResult> {
   const { contract, locationList, routePolyline } = assembleContract(input);
+  const challenge = input.challenge
+    ? {
+        level: input.tier as 1 | 2 | 3,
+        pages: buildChallenges(contract, {
+          level: input.tier as 1 | 2 | 3,
+          usngSquare: (point) => {
+            try { return usngSquare(point); } catch { return "not available"; }
+          },
+        }),
+      }
+    : undefined;
 
   const totalPages = contract.pages.length;
   let pagesDone = 0;
@@ -1249,6 +1278,8 @@ export async function renderAtlas(input: RenderAtlasInput): Promise<RenderAtlasR
     locatorInset: input.locatorInset ?? false,
     ...(norths ? { norths } : {}),
     ...(worksheet ? { worksheet } : {}),
+    ...(challenge ? { challenge } : {}),
+    ...(input.waypointTable && input.trackWaypoints?.length ? { waypointTable: { title: "Waypoints", rows: input.trackWaypoints } } : {}),
   });
 
   report("done");

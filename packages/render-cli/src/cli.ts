@@ -45,6 +45,7 @@ import {
   type RenderPlan,
 } from "./render.js";
 import { loadLocationsFile } from "./locations.js";
+import { loadTrack } from "./track.js";
 import { DEFAULT_PACKAGE_MAX_TILES, buildRasterPackage, estimatePackageSize, planPackage } from "./package.js";
 
 const HELP = `journeybook — headless atlas renderer
@@ -72,6 +73,9 @@ Geometry (combine freely; at least one of --bbox / --locations / --location):
   --zoom-levels a,b,c         zoom ladder: one page per scale preset for every location
                               (ids L1a, L1b, …); a location's own "zoom" column wins
   --route                     corridor pages (R1…Rn) along the polyline between ≥2 locations
+  --track <file.gpx|file.kml> import track points as locations and follow its path
+  --track-stops <n>           number of locations sampled from a track (default 10)
+  --no-waypoint-table         suppress the track's USNG waypoint table
 
 Options:
   --tier 1..4                 map furniture level (default ${DEFAULT_MAP_TIER})
@@ -90,6 +94,7 @@ Options:
                               WMM2025 covers 2025.0 to 2030.0)
   --worksheet                 append an azimuth worksheet and answer key (legs between
                               consecutive locations; needs two or more)
+  --challenge                 add the Explorer Challenge to each location page, with an answer key (levels 1 to 3)
   --worksheet-landmarks       also add legs from each location to its nearest landmarks
   --worksheet-leg FROM:TO     a hand-picked leg (repeatable; replaces the consecutive list);
                               ends are L1, L2, ... or a landmark's name
@@ -236,14 +241,33 @@ export function inputFromArgs(args: readonly string[]): Omit<RenderAtlasInput, "
   }
   const tier = resolveTier(flags);
 
-  // Locations: every --locations file (in order) then every --location LNG,LAT.
-  const locations: RenderLocation[] = [];
-  for (const file of collectMultiFlag(args, "locations")) {
-    locations.push(...loadLocationsFile(file));
+  // A track is loaded through the same CSV validator as ordinary locations.
+  const trackPathArg = valueOf(flags, "track");
+  if (flags.has("track") && !trackPathArg) throw new Error("--track needs <file>.");
+  const trackStopsRaw = flags.has("track-stops") ? flags.get("track-stops") : undefined;
+  if (flags.has("track-stops") && !trackPathArg) throw new Error("--track-stops needs --track.");
+  if (trackPathArg && (flags.has("locations") || flags.has("location"))) {
+    throw new Error("--track cannot be combined with --locations or --location.");
   }
-  for (const value of collectMultiFlag(args, "location")) {
-    const [lng, lat] = parseNumbers(value, 2, "location") as [number, number];
-    locations.push({ center: { lng, lat } });
+  let trackWaypoints: { label: string; name: string; usng: string }[] | undefined;
+  let importedPath: import("@journeybook/atlas-core").LngLat[] | undefined;
+  const locations: RenderLocation[] = [];
+  if (trackPathArg) {
+    const stopCount = trackStopsRaw === undefined ? 10 : Number(trackStopsRaw);
+    if (!Number.isInteger(stopCount) || stopCount < 2 || stopCount > 50) {
+      throw new Error("Stops must be a whole number from 2 to 50.");
+    }
+    const track = loadTrack(trackPathArg, stopCount);
+    locations.push(...track.locations);
+    trackWaypoints = track.waypoints;
+    importedPath = track.path;
+    for (const warning of track.warnings) stderr.write(`warning: ${warning}\n`);
+  } else {
+    for (const file of collectMultiFlag(args, "locations")) locations.push(...loadLocationsFile(file));
+    for (const value of collectMultiFlag(args, "location")) {
+      const [lng, lat] = parseNumbers(value, 2, "location") as [number, number];
+      locations.push({ center: { lng, lat } });
+    }
   }
 
   let bbox: BBox | undefined;
@@ -332,6 +356,8 @@ export function inputFromArgs(args: readonly string[]): Omit<RenderAtlasInput, "
     ...(valueOf(flags, "date") ? { atlasDate: valueOf(flags, "date") } : {}),
     basemap: flags.has("basemap"),
     route: flags.has("route"),
+    ...(importedPath ? { routePath: importedPath } : {}),
+    ...(trackWaypoints ? { trackWaypoints, waypointTable: !flags.has("no-waypoint-table") } : {}),
     ...(panelWidthPx !== undefined ? { panelWidthPx } : {}),
     ...(panelFormat ? { panelFormat } : {}),
     ...(panelQuality !== undefined ? { panelQuality } : {}),
@@ -351,6 +377,7 @@ export function inputFromArgs(args: readonly string[]): Omit<RenderAtlasInput, "
     ...(flags.has("locator-inset") ? { locatorInset: true } : {}),
     ...(valueOf(flags, "declination-date") ? { declinationDate: valueOf(flags, "declination-date") } : {}),
     ...(flags.has("worksheet") ? { worksheet: true } : {}),
+    ...(flags.has("challenge") ? { challenge: true } : {}),
     ...(flags.has("worksheet-landmarks") ? { worksheetLandmarks: true } : {}),
     ...(collectMultiFlag(args, "worksheet-leg").length > 0
       ? {

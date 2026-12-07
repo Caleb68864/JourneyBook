@@ -22,6 +22,11 @@ source_urls:
 
 # Development Roadmap
 
+## Queue update — 2026-12-07
+
+- **GPX/KML track import — partial.** The shared parser, CLI route path, waypoint table, and web import path are implemented. Current web tests fail for malformed GPX coordinates: the location importer reports no usable content instead of the specified coordinate error, and the UI does not show that error. Docker/API integration, a real device export, and a real printed page remain unverified. Follow-ups: correct malformed-coordinate handling; send the polyline through the API route path; support GPX waypoints alongside a track.
+- **Explorer Challenge, Levels 1–3 — implemented and tested.** Challenge tasks, PDF boxes and answer key, worker/API wiring, and the saved web preference are covered by unit, PDF read-back, and web tests; PDF measurements preserve map boxes and image placements. Docker integration, applying the migration on real PostGIS, a real printed page, and a child's spot-check remain unverified. Level 4 waits for the owner's teaching-text spot-check; non-consecutive stop pairs are a possible follow-up.
+
 > **Audit 2026-09-08.** A five-pass re-scan of the tree (notes in
 > `vault/audit-2026-09-08/`, cross-project view in `../../ROADMAP.md`) found a
 > defect that sits underneath Phase 1 and should be fixed before any further

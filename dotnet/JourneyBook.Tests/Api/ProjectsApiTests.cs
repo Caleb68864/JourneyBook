@@ -62,6 +62,7 @@ public class ProjectsApiTests(PostgisApiFactory factory) : IClassFixture<Postgis
         var get = await _client.GetFromJsonAsync<ProjectResponse>($"/api/projects/{created.Id}");
         Assert.NotNull(get);
         Assert.Equal(created.Id, get!.Id);
+        Assert.False(created.Challenge);
     }
 
     [Fact]
@@ -247,5 +248,30 @@ public class ProjectsApiTests(PostgisApiFactory factory) : IClassFixture<Postgis
             var res = await _client.PutAsJsonAsync($"/api/projects/{project.Id}", Put(project, null) with { MapTier = bad });
             Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
         }
+    }
+
+    [Fact]
+    public async Task T05_Challenge_is_saved_with_the_project()
+    {
+        var (project, _, _) = await ProjectWithTwoStopsAsync("Challenge Choice");
+        var put = await _client.PutAsJsonAsync($"/api/projects/{project.Id}", Put(project, null) with { Challenge = true });
+        Assert.Equal(HttpStatusCode.OK, put.StatusCode);
+        Assert.True((await _client.GetFromJsonAsync<ProjectResponse>($"/api/projects/{project.Id}"))!.Challenge);
+
+        var rename = await _client.PutAsJsonAsync($"/api/projects/{project.Id}", Put(project, null) with { Name = "Renamed", Challenge = null });
+        Assert.True((await rename.Content.ReadFromJsonAsync<ProjectResponse>())!.Challenge);
+        var copy = (await (await _client.PostAsync($"/api/projects/{project.Id}/duplicate", null)
+            ).Content.ReadFromJsonAsync<ProjectResponse>())!;
+        Assert.True(copy.Challenge);
+
+        var clear = await _client.PutAsJsonAsync($"/api/projects/{project.Id}", Put(project, null) with { Challenge = false });
+        Assert.False((await clear.Content.ReadFromJsonAsync<ProjectResponse>())!.Challenge);
+    }
+
+    [Fact]
+    public async Task T06_new_project_has_Challenge_off()
+    {
+        var response = await _client.PostAsJsonAsync("/api/projects", new CreateProjectRequest("Challenge default", "usgs-7-5-min"));
+        Assert.False((await response.Content.ReadFromJsonAsync<ProjectResponse>())!.Challenge);
     }
 }

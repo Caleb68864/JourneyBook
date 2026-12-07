@@ -69,6 +69,7 @@ export function ProjectEditorPage({ projectId, onBack }: ProjectEditorPageProps)
   const [cropMarks, setCropMarks] = useState(false);
   const [locatorInset, setLocatorInset] = useState(false);
   const [worksheet, setWorksheet] = useState(false);
+  const [challenge, setChallenge] = useState(false);
   const [worksheetLandmarks, setWorksheetLandmarks] = useState(false);
   const [worksheetLegs, setWorksheetLegs] = useState<{ from: string; to: string }[]>([]);
   // The project's landmarks, for the hand-picked legs' ends; fetched once the worksheet is on.
@@ -177,6 +178,7 @@ export function ProjectEditorPage({ projectId, onBack }: ProjectEditorPageProps)
         // The render choices saved with the project.
         if (proj.mapTier !== null) setTier(proj.mapTier);
         setWorksheet(proj.worksheet);
+        setChallenge(proj.challenge);
         setWorksheetLandmarks(proj.worksheetLandmarks);
         void refreshPdfHistory();
         if (proj.extent) {
@@ -256,7 +258,7 @@ export function ProjectEditorPage({ projectId, onBack }: ProjectEditorPageProps)
    * applies at once; if saving fails it still applies on this page, and the message says it
    * was not saved (unlike page setup, nothing printed depends on the server having it).
    */
-  async function saveRenderChoice(changes: { mapTier?: MapTier; worksheet?: boolean; worksheetLandmarks?: boolean }) {
+  async function saveRenderChoice(changes: { mapTier?: MapTier; worksheet?: boolean; worksheetLandmarks?: boolean; challenge?: boolean }) {
     if (!project) return;
     try {
       setProject(await api.projects.patch(project, changes));
@@ -821,6 +823,25 @@ export function ProjectEditorPage({ projectId, onBack }: ProjectEditorPageProps)
               <label className="mb-3 flex items-start gap-2">
                 <input
                   type="checkbox"
+                  checked={challenge}
+                  disabled={tier === 4 || locations.length < 2}
+                  onChange={(e) => {
+                    const on = e.target.checked;
+                    setChallenge(on);
+                    void saveRenderChoice({ challenge: on });
+                  }}
+                  className="mt-0.5 accent-forest-700"
+                />
+                <span className="flex flex-col gap-0.5">
+                  <span className="font-mono text-[11px] uppercase tracking-widest text-bark-600">Explorer Challenge</span>
+                  {tier === 4 ? <span className="font-mono text-[10px] text-bark-500">Not available at level 4.</span> : null}
+                  {locations.length < 2 ? <span className="font-mono text-[10px] text-bark-500">Needs at least two locations.</span> : null}
+                  <span className="font-mono text-[10px] text-bark-500">Adds three questions to each map page, and an answer key at the end. Levels 1 to 3.</span>
+                </span>
+              </label>
+              <label className="mb-3 flex items-start gap-2">
+                <input
+                  type="checkbox"
                   checked={includeLandmarks}
                   onChange={(e) => setIncludeLandmarks(e.target.checked)}
                   className="mt-0.5 accent-forest-700"
@@ -999,6 +1020,7 @@ export function ProjectEditorPage({ projectId, onBack }: ProjectEditorPageProps)
                   cropMarks,
                   locatorInset,
                   worksheet: tier === 4 && worksheet,
+                  challenge,
                   worksheetLandmarks: includeLandmarks && worksheetLandmarks,
                   worksheetLegs: wireLegs,
                 } satisfies RenderOptionsState}

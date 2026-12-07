@@ -38,6 +38,9 @@ public class Project : EntityBase
     /// <summary>The editor's Azimuth Worksheet switch (used only at tier 4).</summary>
     public bool Worksheet { get; set; }
 
+    /// <summary>The editor's Explorer Challenge switch (levels 1 to 3 only). A saved preference is allowed at tier 4; rendering refuses it.</summary>
+    public bool Challenge { get; set; }
+
     /// <summary>The editor's "Legs To Nearby Landmarks" switch (used only with landmarks included).</summary>
     public bool WorksheetLandmarks { get; set; }
 

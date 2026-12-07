@@ -72,6 +72,8 @@ export interface RenderOptionsState {
   worksheetLandmarks: boolean;
   /** With the worksheet: hand-picked legs ("L2" or a landmark's name); empty = stops in order. */
   worksheetLegs: { from: string; to: string }[];
+  /** Explorer Challenge questions and answer key, available at levels 1 to 3. */
+  challenge: boolean;
 }
 
 export const DEFAULT_RENDER_OPTIONS: RenderOptionsState = {
@@ -94,6 +96,7 @@ export const DEFAULT_RENDER_OPTIONS: RenderOptionsState = {
   worksheet: false,
   worksheetLandmarks: false,
   worksheetLegs: [],
+  challenge: false,
 };
 
 /** The `POST /projects/{id}/render` body for a given panel state. */
@@ -115,6 +118,7 @@ export interface RenderRequestBody {
   worksheet?: true;
   worksheetLandmarks?: true;
   worksheetLegs?: { from: string; to: string }[];
+  challenge?: true;
 }
 
 /**
@@ -158,6 +162,7 @@ export function toRenderRequestBody(state: RenderOptionsState): RenderRequestBod
     // The worksheet's extras mean nothing without it, so they travel only with it.
     ...(state.worksheet && state.worksheetLandmarks ? { worksheetLandmarks: true as const } : {}),
     ...(state.worksheet && state.worksheetLegs.length > 0 ? { worksheetLegs: state.worksheetLegs } : {}),
+    ...(state.challenge && state.tier <= 3 ? { challenge: true as const } : {}),
   };
 }
 

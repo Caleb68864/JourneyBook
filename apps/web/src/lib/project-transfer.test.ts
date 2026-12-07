@@ -18,6 +18,7 @@ const PROJECT: Project = {
   mapTier: null,
   worksheet: false,
   worksheetLandmarks: false,
+  challenge: false,
 };
 
 const LOCATION: Location = {
@@ -183,9 +184,20 @@ describe("worksheet legs in an export", () => {
 });
 
 describe("saved render choices in an export", () => {
+  it("T05: exports challenge, imports only booleans, and accepts older backups", () => {
+    const exported = buildProjectExport({ ...PROJECT, challenge: true }, []);
+    expect(exported.project.challenge).toBe(true);
+    expect(parseProjectImport(exported).renderChoices?.challenge).toBe(true);
+    expect(parseProjectImport({ project: { challenge: "yes" } }).renderChoices).toBeNull();
+    expect(parseProjectImport({ project: {} }).renderChoices).toBeNull();
+    const olderChoices = parseProjectImport({ project: { mapTier: 2, worksheet: true } }).renderChoices;
+    expect(olderChoices).toEqual({ mapTier: 2, worksheet: true });
+    expect(olderChoices).not.toHaveProperty("challenge");
+  });
+
   it("[BEHAVIORAL] are written and read back; an older file carries none", () => {
     const exported = buildProjectExport({ ...PROJECT, mapTier: 4, worksheet: true, worksheetLandmarks: false } as never, []);
-    expect(parseProjectImport(JSON.parse(JSON.stringify(exported))).renderChoices).toEqual({ mapTier: 4, worksheet: true, worksheetLandmarks: false });
+    expect(parseProjectImport(JSON.parse(JSON.stringify(exported))).renderChoices).toEqual({ mapTier: 4, worksheet: true, worksheetLandmarks: false, challenge: false });
     expect(parseProjectImport({ project: { mapTier: 9, worksheet: "yes" } }).renderChoices).toBeNull();
   });
 });

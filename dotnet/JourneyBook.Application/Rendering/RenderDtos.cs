@@ -51,7 +51,9 @@ public record RenderProjectRequest(
     // legs from each location to its nearest landmarks, and hand-picked legs whose ends are
     // "L1", "L2", ... or a landmark's name. The worker refuses an end that names nothing.
     bool WorksheetLandmarks = false,
-    IReadOnlyList<RenderWorksheetLegDto>? WorksheetLegs = null);
+    IReadOnlyList<RenderWorksheetLegDto>? WorksheetLegs = null,
+    // Explorer Challenge pages (camelCase `challenge`, sent only when on); levels 1 to 3 only.
+    bool Challenge = false);
 
 /// <summary>
 /// Render-accepted response (202): the record id, its status at the moment of
@@ -181,7 +183,9 @@ public record RenderWorkerRequest(
     // legs from each location to its nearest landmarks, and hand-picked legs whose ends are
     // "L1", "L2", ... or a landmark's name. The worker refuses an end that names nothing.
     bool WorksheetLandmarks = false,
-    IReadOnlyList<RenderWorksheetLegDto>? WorksheetLegs = null);
+    IReadOnlyList<RenderWorksheetLegDto>? WorksheetLegs = null,
+    // Explorer Challenge pages (camelCase `challenge`, sent only when on); levels 1 to 3 only.
+    bool Challenge = false);
 
 /// <summary>A hand-picked worksheet leg: each end a location ("L2") or a landmark's name.</summary>
 public record RenderWorksheetLegDto(string From, string To);

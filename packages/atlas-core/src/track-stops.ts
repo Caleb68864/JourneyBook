@@ -1,0 +1,76 @@
+import type { LngLat } from "./model.js";
+import type { ParsedTrack, TrackPoint } from "./track-parse.js";
+
+/** Default number of locations selected from a track. */
+export const DEFAULT_TRACK_STOPS = 10;
+/** Smallest supported number of selected track locations. */
+export const MIN_TRACK_STOPS = 2;
+/** Largest supported number of selected track locations. */
+export const MAX_TRACK_STOPS = 50;
+
+/** A selected location along an imported track. */
+export interface TrackStop { name: string; lng: number; lat: number; notes: string; sourceIndex: number }
+
+/** Selects representative source indexes from a line. */
+export function simplifyToCount(line: readonly TrackPoint[], count: number): number[] {
+  if (line.length < 2) return line.map((_, i) => i);
+  const target = Math.max(2, Math.min(line.length, Math.trunc(count)));
+  const lat0 = line[0]!.lat * Math.PI / 180, lng0 = line[0]!.lng;
+  const scaleX = Math.cos(lat0) * 111319.49, scaleY = 111319.49;
+  const xs = line.map(p => (p.lng - lng0) * scaleX), ys = line.map(p => (p.lat - line[0]!.lat) * scaleY);
+  const distance = (i: number, a: number, b: number): number => {
+    const dx = xs[b]! - xs[a]!, dy = ys[b]! - ys[a]!;
+    if (dx === 0 && dy === 0) return Math.hypot(xs[i]! - xs[a]!, ys[i]! - ys[a]!);
+    return Math.abs(dx * (ys[a]! - ys[i]!) - (xs[a]! - xs[i]!) * dy) / Math.hypot(dx, dy);
+  };
+  interface Candidate { index: number; score: number; left: number; right: number }
+  const best = (left: number, right: number): Candidate | undefined => {
+    if (right - left < 2) return undefined;
+    let index = left + 1, score = -1;
+    for (let i = left + 1; i < right; i++) { const d = distance(i, left, right); if (d > score) { score = d; index = i; } }
+    return { index, score, left, right };
+  };
+  const kept = new Set<number>([0, line.length - 1]);
+  const spans: Candidate[] = [];
+  const first = best(0, line.length - 1); if (first) spans.push(first);
+  while (kept.size < target && spans.length) {
+    let bi = 0;
+    for (let i = 1; i < spans.length; i++) if (spans[i]!.score > spans[bi]!.score || (spans[i]!.score === spans[bi]!.score && spans[i]!.index < spans[bi]!.index)) bi = i;
+    const [chosen] = spans.splice(bi, 1); if (!chosen) break;
+    kept.add(chosen.index);
+    const l = best(chosen.left, chosen.index), r = best(chosen.index, chosen.right);
+    if (l) spans.push(l); if (r) spans.push(r);
+  }
+  return [...kept].sort((a, b) => a - b);
+}
+
+/** Chooses named stops from a parsed track. */
+export function pickStops(track: ParsedTrack, count = DEFAULT_TRACK_STOPS): TrackStop[] {
+  if (!Number.isInteger(count) || count < MIN_TRACK_STOPS || count > MAX_TRACK_STOPS) throw new Error("Stops must be a whole number from 2 to 50.");
+  if (track.kind === "waypoints") return track.waypoints.map((p, sourceIndex) => ({ name: p.name, lng: p.lng, lat: p.lat, notes: p.desc, sourceIndex }));
+  return simplifyToCount(track.line, count).map((sourceIndex, n) => {
+    const p = track.line[sourceIndex]!;
+    return { name: `${track.name} ${n + 1}`, lng: p.lng, lat: p.lat, notes: "", sourceIndex };
+  });
+}
+
+/** Serializes selected stops as location-import CSV. */
+export function stopsToCsv(stops: readonly TrackStop[]): string {
+  if (!stops.length) throw new Error("No stops to import.");
+  const field = (v: string): string => /[,"\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+  const number = (v: number): string => String(Number(v.toFixed(6)));
+  const rows = stops.map(s => [s.name.replace(/[\r\n]+/g, " "), number(s.lng), number(s.lat), s.notes.replace(/[\r\n]+/g, " "), "", "", "", ""].map(field).join(","));
+  return `name,lng,lat,notes,scale,pin,color,zoom\n${rows.join("\n")}\n`;
+}
+
+/** Serializes the selected points of a track as location-import CSV. */
+export function trackToLocationCsv(track: ParsedTrack, count?: number): string {
+  return stopsToCsv(pickStops(track, count));
+}
+
+/** Returns a bounded track path for route rendering. */
+export function trackPath(track: ParsedTrack, maxPoints = 200): LngLat[] {
+  if (maxPoints < 2) throw new Error("maxPoints must be at least 2.");
+  if (track.kind === "waypoints") return track.waypoints.map(({ lng, lat }) => ({ lng, lat }));
+  return simplifyToCount(track.line, Math.min(maxPoints, track.line.length)).map(i => ({ ...track.line[i]! }));
+}

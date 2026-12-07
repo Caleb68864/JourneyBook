@@ -29,7 +29,8 @@ public record UpdateProjectRequest(
     // Saved editor render choices; each null leaves the saved value as it is.
     int? MapTier = null,
     bool? Worksheet = null,
-    bool? WorksheetLandmarks = null);
+    bool? WorksheetLandmarks = null,
+    bool? Challenge = null);
 
 /// <summary>A saved worksheet leg: each end "loc:&lt;location id&gt;" or "lm:&lt;landmark name&gt;".</summary>
 public record WorksheetLegDto(string From, string To);
@@ -49,4 +50,5 @@ public record ProjectResponse(
     IReadOnlyList<WorksheetLegDto>? WorksheetLegs = null,
     int? MapTier = null,
     bool Worksheet = false,
-    bool WorksheetLandmarks = false);
+    bool WorksheetLandmarks = false,
+    bool Challenge = false);

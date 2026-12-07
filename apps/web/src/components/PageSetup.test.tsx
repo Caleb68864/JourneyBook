@@ -210,6 +210,7 @@ describe("PageSetup reaches the PUT body", () => {
     mapTier: null,
     worksheet: false,
     worksheetLandmarks: false,
+    challenge: false,
   };
 
   afterEach(() => vi.unstubAllGlobals());

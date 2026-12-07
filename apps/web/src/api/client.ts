@@ -50,6 +50,8 @@ export interface Project {
   mapTier: MapTier | null;
   worksheet: boolean;
   worksheetLandmarks: boolean;
+  /** Saved Explorer Challenge choice. */
+  challenge: boolean;
 }
 
 export interface Location {
@@ -228,6 +230,7 @@ interface ApiProject {
   mapTier?: number | null;
   worksheet?: boolean | null;
   worksheetLandmarks?: boolean | null;
+  challenge?: boolean | null;
 }
 
 /** Page setup the API falls back to when a project has no stored grid yet. */
@@ -264,6 +267,7 @@ function normalizeProject(p: ApiProject): Project {
     mapTier: p.mapTier === 1 || p.mapTier === 2 || p.mapTier === 3 || p.mapTier === 4 ? p.mapTier : null,
     worksheet: p.worksheet ?? false,
     worksheetLandmarks: p.worksheetLandmarks ?? false,
+    challenge: p.challenge ?? false,
   };
 }
 
@@ -350,7 +354,7 @@ export const api = {
      * edit therefore goes through here, resending the project's current values
      * for the fields it is not changing.
      */
-    patch: async (p: Project, changes: Partial<Pick<Project, "name" | "scalePresetId" | "orientation" | "overlap" | "margins" | "explorerName" | "atlasDate" | "worksheetLegs" | "mapTier" | "worksheet" | "worksheetLandmarks">>): Promise<Project> =>
+    patch: async (p: Project, changes: Partial<Pick<Project, "name" | "scalePresetId" | "orientation" | "overlap" | "margins" | "explorerName" | "atlasDate" | "worksheetLegs" | "mapTier" | "worksheet" | "worksheetLandmarks" | "challenge">>): Promise<Project> =>
       normalizeProject(
         await request<ApiProject>("PUT", `/projects/${p.id}`, {
           name: changes.name ?? p.name,
@@ -367,6 +371,7 @@ export const api = {
           ...(changes.mapTier != null ? { mapTier: changes.mapTier } : {}),
           ...(changes.worksheet !== undefined ? { worksheet: changes.worksheet } : {}),
           ...(changes.worksheetLandmarks !== undefined ? { worksheetLandmarks: changes.worksheetLandmarks } : {}),
+          ...(changes.challenge !== undefined ? { challenge: changes.challenge } : {}),
         }),
       ),
     rename: (p: Project, name: string): Promise<Project> => api.projects.patch(p, { name }),
@@ -542,6 +547,8 @@ export const api = {
         worksheetLandmarks?: boolean;
         /** Hand-picked worksheet legs; ends are "L2" or a landmark's name. */
         worksheetLegs?: { from: string; to: string }[];
+        /** Explorer Challenge questions and answer key; available at levels 1 to 3. */
+        challenge?: boolean;
       },
     ) =>
       request<RenderResult>("POST", `/projects/${projectId}/render`, { tier, ...opts }),
