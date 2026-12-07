@@ -1868,3 +1868,10 @@ Each entry follows this shape:
 - Fix: under the legs list the editor shows "N saved legs are not in the worksheet" (role=status), each leg with why ("Include Landmarks is off, so landmarks are not sent with the render"; "no landmark named "Old Mill" is in this project now (renamed or removed)"; "its location was deleted") and a Delete button that saves the legs without it. A landmark leg is not called gone until the landmark list has loaded.
 - Evidence: `ProjectEditorPage.test.tsx`: a leg to a missing landmark is listed with that reason; turning Include Landmarks off changes the reason; Delete saves the remaining leg and the note goes. Fails on the old editor. Same suite counts as above.
 - Surfaces: apps/web/src/routes/ProjectEditorPage.tsx, apps/web/src/routes/ProjectEditorPage.test.tsx
+
+## 2026-12-07 — The EF snapshot matches the model for Project.Challenge
+- Symptom: CI's migrations-current check failed on master after the challenge merge (#26): "the EF model has changed since the last migration", and the PostGIS integration suite failed with it.
+- Fix: regenerated `JourneyBookDbContextModelSnapshot.cs`. The hand-written snapshot gave `Challenge` a `HasDefaultValue(false)` the model never had; the column itself (added `NOT NULL DEFAULT false`) is unchanged, so no new migration.
+- Surfaces: dotnet/JourneyBook.Infrastructure/Migrations/JourneyBookDbContextModelSnapshot.cs
+- Watch: write snapshot changes with `dotnet ef migrations add`, never by hand; `harness/checks/migrations-current.sh` catches drift locally.
+- Commit: this commit (trip atlas branch, PR #27)
