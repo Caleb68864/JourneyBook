@@ -22,6 +22,26 @@ source_urls:
 
 # Development Roadmap
 
+## Review of the trip / GPX / challenge code — 2026-12-14
+
+Independent review of PRs #26 and #27. Each item below was reproduced against built `dist` unless marked unverified. Open until ticked.
+
+- [ ] **R1 (med): a route that revisits a stop emits duplicate address pages and ids.** `packages/atlas-core/src/trip-plan.ts`, ordered-pages loop in `buildTripAtlas`: `addStopPages` is guarded by `emitted`, the address-stop and approach-leg pages are not. `route:[A,B,A]` with an address `near: A` gives ids `L1,L2,R1..R4,L3,L2`. Fix: guard the whole block with an emitted set; test a revisiting route with an address.
+- [ ] **R2 (med): the XML reader rejects `>` inside an attribute value.** `packages/atlas-core/src/track-parse.ts` `xml()` finds the tag end with `indexOf(">")`. Fix: scan for the closing `>` tracking quote state (as the DOCTYPE branch does).
+- [ ] **R3 (med): KML coordinates with spaces after commas (`1, 2, 0`) are rejected.** Fix: normalise `/\s*,\s*/g` to `,` before splitting on whitespace.
+- [ ] **R4 (med): several GPX `<trk>` or KML LineStrings are silently cut to the first.** Fix: join them in order (as segments already are), or warn.
+- [ ] **R5 (low/med): deep nesting leaks a raw `RangeError`** from recursion in `track-parse.ts` (`all`, `content`) and `trip-yaml.ts` (`parseBlock`, `Flow.value`). Fix: cap depth (~100) with the friendly error.
+- [ ] **R6 (low/med): trip YAML scalars are stricter than YAML 1.2 core.** `+40.5`, `.5`, `1.` read as strings ("lat must be a number" misleads); `\uXXXX` escapes are not decoded; quoted keys rejected; CR-only line endings mis-parse. Fix each in `trip-yaml.ts`.
+- [ ] **R7 (low): lone surrogates reach names and CSV** (`cleanName` slices at 80 UTF-16 units; `&#xD800;` decodes). Fix: slice by code point, reject surrogate code points.
+- [ ] **R8 (low): `simplifyToCount` ignores the antimeridian** (`track-stops.ts`). Fix: wrap dlng to [-180,180].
+- [ ] **R9 (low, unverified): challenge prompts are cut to one line** (`challenge-pages.tsx` maxLines 1 at 7pt); an 80-character label hides the options. Fix: truncate the label in `challenge.ts` or allow two lines.
+- [ ] **R10 (low): `--track-stops` is silently ignored for waypoint-only files** (`pickStops`); 300 waypoints fail later at the 200-page limit with no reason. Fix: warn, or reject over 50 waypoints with a clear message.
+- [ ] **R11 (low, unverified): the Census lookup has no response-size cap and follows redirects** (`census.ts`). Fix: `redirect: "error"`, cap the body.
+- [ ] **R12 (low): `tripDistanceText` prints "about 1 mi (1 km)" for 0 m and anything under ~1.3 mi** (`Math.max(1, ...)`). Level 3 challenge answers include zone and letters while the prompt asks for "the four numbers". `stopsToCsv` does not neutralise a leading `=`, `+`, `-`, `@`.
+- [x] ~~GPX malformed-coordinate handling~~ already satisfied: parser test T09 and the web import path surface the error (web suite 260 passing).
+
+Baseline 2026-12-14: TS 273 + 124 + 141 + 260 + 248 + 49 = 1,095 passing.
+
 ## Queue update — 2026-12-07
 
 - **Trip atlas (CLI) — implemented and merged.** (Specs 06 and 07 reported partial only because the sandbox blocked the .NET test host; the full suite passes outside it.) Schema and YAML input, trip planning and corridor coverage, leg table, estimates, places conversion, mocked Census lookup, and the public example are present. The complete TypeScript suites pass; see [Trip atlas (CLI)](../vault/staged-build-roadmap.md#stage-10-post-mvp-paths). Example output is 25 pages and the no-basemap render takes 1.88 seconds. The 2026 Census places list (32,363 places) is committed; a real private trip resolves its towns from it and renders to 29 pages with basemap. Still to do: web/API wiring, owner decision on a road-routing server, optional closer address scale, and multiple challenge levels. A printed copy and a live geocoder run from the CLI were not verified.
