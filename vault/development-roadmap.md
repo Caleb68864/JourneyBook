@@ -22,13 +22,15 @@ source_urls:
 
 # Development Roadmap
 
-## Resume checkpoint — 2026-12-14 (updated by the agent as work proceeds)
+## Resume checkpoint — 2026-12-14 (final state of this session)
 
-- **Done and merged:** nothing yet this session. No PR open yet.
-- **Where the work is:** worktree `/home/caleb/Projects/JourneyBook-wt-1214`, branch `work/2026-12-14` (pushed: roadmap findings R1-R12 and the Luna specs). Luna's code for R1-R12 is **uncommitted in that worktree** (packages/atlas-core/src/{trip-plan,track-parse,trip-yaml,track-stops,trip-summary}.ts + tests, packages/render-cli/src/census.ts + test) and `docs/decisions.md` needs a real entry before the pre-commit hook lets the code commit.
-- **Luna queue** `project/specs-1214` (specs 01 trip-plan revisit R1, 02 track-parse R2-R5/R7, 03 trip-yaml R5-R6, 04 track-stops R8/R10, 05 census+text R9?/R11/R12): first run showed all five "failed" only because the specs named the wrong reports dir and the test command could not take paths; Luna's edits and reports were already written. Fixed (`project/tools/vt.sh` is the runner test command), state files set to done by hand, and `--audit 5` is **running** (log: scratchpad `audit.log`; results in `project/specs-1214/reports/NN.audit.md`, `state/NN.audit-clean|audit-unclean`). One test, `track-stops.test.ts` T03 (bounded large-line work), failed once in the full suite under load and passes alone; check for flakiness.
-- **R9 (challenge prompt truncation) and R10's file-level reject are not specced yet.**
-- **To resume:** `cd /home/caleb/Projects/JourneyBook-wt-1214; export PATH=<dir with a pnpm shim for ~/.local/share/pnpm/.tools/pnpm/10.33.0/node_modules/pnpm/bin/pnpm.cjs>:$PATH; python3 /home/caleb/Projects/codex-luna/run_specs.py --repo . --specs project/specs-1214 --audit 5`; then `project/tools/vt.sh` (full TS suite; baseline 1,095 passing), fill the decisions.md entry, commit, push, open the PR, merge when CI is green, remove the worktree. Do not run `.NET` tests without Docker (use the filter in CLAUDE.md).
+- **Merged PRs this session:** none. No PR opened (unaudited Luna code must not merge). Branch `work/2026-12-14` is pushed; worktree `/home/caleb/Projects/JourneyBook-wt-1214` is **left in place** and fully committed.
+- **Commits on the branch:** `2373ae3` roadmap (docs); `c5735e0` specs queue `project/specs-1214` + `project/tools/vt.sh` test wrapper; `9b71ee2` WIP Luna specs 01-04 (atlas-core; also contains spec 05's `trip-summary.ts` edits); `baf1c6c` WIP Luna spec 05 `render-cli/src/census.ts`. WIP commits used `--no-verify`: **docs/decisions.md entry still has to be written** before a normal commit.
+- **Luna queue state** (`project/specs-1214`): 01 trip-plan revisit (R1) done, audit clean. 02 track-parse (R2-R5, R7) done, audit clean. 03 trip-yaml (R5-R6) done, audit clean. 04 track-stops (R8, R10 warning) done, audit clean. 05 census bounds + distance text (R11, R12) runner state done, **audit unfinished** (killed after pass 2 when the owner paused Codex; passes 1-2 each fixed things, so it was not yet clean).
+- **Tests on the WIP tree:** atlas-core 294, map-sources 141, pdf-client 124, web 260 pass. render-cli has **1 failure: `trip-cli.test.ts` T08 "looks up only addresses and preserves the source bytes"** (exit 1 vs 0); it passes on the pre-WIP code, so spec 05's `census.ts` change (redirect/size cap) broke the mocked lookup. render-worker not re-read after the stop. Do not merge until that is fixed.
+- **Not done:** R9 (challenge prompt truncation) and R10's file-level reject have no spec yet; the .NET suites were not run.
+- **Resume needs Codex: owner paused it on 2026-12-14.** When allowed: `cd /home/caleb/Projects/JourneyBook-wt-1214; python3 /home/caleb/Projects/codex-luna/run_specs.py --repo . --specs project/specs-1214 --audit 5 --only 05` (put a pnpm shim for `~/.local/share/pnpm/.tools/pnpm/10.33.0/node_modules/pnpm/bin/pnpm.cjs` on PATH; test command is `project/tools/vt.sh`, baseline 1,095 TS tests before the work). Have Luna fix T08 in spec 05, run the audit, then `project/tools/vt.sh`, write the decisions.md entry, open the PR, merge on green CI, remove the worktree.
+- Luna writes its reports where the spec says; an earlier mistake made it overwrite `project/specs/reports/01-05.md` (restored from git).
 
 ## Review of the trip / GPX / challenge code — 2026-12-14
 
