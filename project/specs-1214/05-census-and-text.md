@@ -13,7 +13,7 @@ c. If `stopsToCsv` lives in `trip-summary.ts` or `track-stops.ts`: do NOT edit t
 - packages/render-cli/src/census.test.ts
 - packages/atlas-core/src/trip-summary.ts
 - packages/atlas-core/src/trip-summary.test.ts
-- project/specs/reports/05.md
+- project/specs-1214/reports/05.md
 
 ## Tests (append, T60...)
 T60 the fetch mock is called with redirect "error"; T61 an oversize body (content-length 2 MiB) is refused with a message that does not contain the host path; T62 0 m does not say "1 mi"; T63 805 m text is self-consistent; T64 (only if (c) applies) `=cmd` name is neutralised.

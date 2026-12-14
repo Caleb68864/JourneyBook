@@ -11,7 +11,7 @@ b. `pickStops` returns every waypoint for `kind==="waypoints"` ignoring the requ
 ## Allowed files
 - packages/atlas-core/src/track-stops.ts
 - packages/atlas-core/src/track-stops.test.ts
-- project/specs/reports/04.md
+- project/specs-1214/reports/04.md
 
 ## Tests (append, T40...)
 T40 a 3-point line across the antimeridian selects the same stops as the same line shifted to the prime meridian; T41 high-latitude track selection uses mean latitude (a case that fails with first-point scaling: pick one by reasoning); T42 the waypoint-ignored message case from (b).

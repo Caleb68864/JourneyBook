@@ -14,7 +14,7 @@ e. `cleanName` slices at 80 UTF-16 units and can leave a lone surrogate; `decode
 ## Allowed files
 - packages/atlas-core/src/track-parse.ts
 - packages/atlas-core/src/track-parse.test.ts
-- project/specs/reports/02.md
+- project/specs-1214/reports/02.md
 
 ## Tests (append to track-parse.test.ts, continue numbering T13...)
 1. T13: attribute value containing `>` parses.

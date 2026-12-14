@@ -9,7 +9,7 @@ Verify: packages/atlas-core/src/trip-plan.test.ts
 ## Allowed files
 - packages/atlas-core/src/trip-plan.ts
 - packages/atlas-core/src/trip-plan.test.ts
-- project/specs/reports/01.md
+- project/specs-1214/reports/01.md
 
 ## Tests (add to trip-plan.test.ts)
 1. T01: route `[A,B,A]` with an address `near: A`: all `contract.pages` ids are unique, and the address pages appear exactly once.
