@@ -1,0 +1,5 @@
+{
+  "test_command": ["pnpm", "-r", "test"],
+  "test_env": {"PATH": "/tmp/claude-1000/s/660133020509/scratchpad/bin:/usr/local/bin:/usr/bin:/bin"},
+  "integration_paths": "files under packages/atlas-core/src and packages/render-cli/src that the failing tests exercise"
+}
