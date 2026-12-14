@@ -22,6 +22,14 @@ source_urls:
 
 # Development Roadmap
 
+## Resume checkpoint — 2026-12-14 (updated by the agent as work proceeds)
+
+- **Done and merged:** nothing yet this session. No PR open yet.
+- **Where the work is:** worktree `/home/caleb/Projects/JourneyBook-wt-1214`, branch `work/2026-12-14` (pushed: roadmap findings R1-R12 and the Luna specs). Luna's code for R1-R12 is **uncommitted in that worktree** (packages/atlas-core/src/{trip-plan,track-parse,trip-yaml,track-stops,trip-summary}.ts + tests, packages/render-cli/src/census.ts + test) and `docs/decisions.md` needs a real entry before the pre-commit hook lets the code commit.
+- **Luna queue** `project/specs-1214` (specs 01 trip-plan revisit R1, 02 track-parse R2-R5/R7, 03 trip-yaml R5-R6, 04 track-stops R8/R10, 05 census+text R9?/R11/R12): first run showed all five "failed" only because the specs named the wrong reports dir and the test command could not take paths; Luna's edits and reports were already written. Fixed (`project/tools/vt.sh` is the runner test command), state files set to done by hand, and `--audit 5` is **running** (log: scratchpad `audit.log`; results in `project/specs-1214/reports/NN.audit.md`, `state/NN.audit-clean|audit-unclean`). One test, `track-stops.test.ts` T03 (bounded large-line work), failed once in the full suite under load and passes alone; check for flakiness.
+- **R9 (challenge prompt truncation) and R10's file-level reject are not specced yet.**
+- **To resume:** `cd /home/caleb/Projects/JourneyBook-wt-1214; export PATH=<dir with a pnpm shim for ~/.local/share/pnpm/.tools/pnpm/10.33.0/node_modules/pnpm/bin/pnpm.cjs>:$PATH; python3 /home/caleb/Projects/codex-luna/run_specs.py --repo . --specs project/specs-1214 --audit 5`; then `project/tools/vt.sh` (full TS suite; baseline 1,095 passing), fill the decisions.md entry, commit, push, open the PR, merge when CI is green, remove the worktree. Do not run `.NET` tests without Docker (use the filter in CLAUDE.md).
+
 ## Review of the trip / GPX / challenge code — 2026-12-14
 
 Independent review of PRs #26 and #27. Each item below was reproduced against built `dist` unless marked unverified. Open until ticked.
