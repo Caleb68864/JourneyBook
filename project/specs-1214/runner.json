@@ -1,0 +1,5 @@
+{
+  "test_command": ["/home/caleb/Projects/JourneyBook-wt-1214/project/tools/vt.sh"],
+  "test_env": {},
+  "integration_paths": "files under packages/atlas-core/src and packages/render-cli/src that the failing tests exercise"
+}

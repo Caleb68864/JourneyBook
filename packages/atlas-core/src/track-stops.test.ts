@@ -59,4 +59,30 @@ describe("track stops", () => {
       for (const row of csv.trimEnd().split("\n")) expect(parseCsvLine(row)).toHaveLength(8);
     }
   });
+  it("T40: antimeridian simplification matches the equivalent prime-meridian line", () => {
+    const across = [{ lng: 179.9, lat: 0 }, { lng: 180, lat: 0.01 }, { lng: -179.9, lat: 0 }];
+    const centered = [{ lng: -0.1, lat: 0 }, { lng: 0, lat: 0.01 }, { lng: 0.1, lat: 0 }];
+    expect(simplifyToCount(across, 2)).toEqual(simplifyToCount(centered, 2));
+    const acrossFour = [{ lng: 179, lat: 0 }, { lng: 179.5, lat: 0.2 }, { lng: -179.5, lat: 0.2 }, { lng: -179, lat: 0 }];
+    const centeredFour = [{ lng: -1, lat: 0 }, { lng: -0.5, lat: 0.2 }, { lng: 0.5, lat: 0.2 }, { lng: 1, lat: 0 }];
+    expect(simplifyToCount(acrossFour, 3)).toEqual(simplifyToCount(centeredFour, 3));
+    const acrossFive = [{ lng: 179, lat: 0 }, { lng: 179.5, lat: 0.3 }, { lng: -179.5, lat: 0.1 }, { lng: -179, lat: 0.2 }, { lng: -178, lat: 1 }];
+    const centeredFive = [{ lng: -1, lat: 0 }, { lng: -0.5, lat: 0.3 }, { lng: 0.5, lat: 0.1 }, { lng: 1, lat: 0.2 }, { lng: 2, lat: 1 }];
+    expect(simplifyToCount(acrossFive, 3)).toEqual(simplifyToCount(centeredFive, 3));
+    expect(simplifyToCount(acrossFive, 3)).toEqual([0, 3, 4]);
+  });
+  it("T41: high-latitude simplification scales longitude using mean latitude", () => {
+    const highLatitude = [
+      { lng: 0, lat: 83 }, { lng: 1, lat: 53 }, { lng: 2, lat: 77 },
+      { lng: 3, lat: 55 }, { lng: 4, lat: 35 },
+    ];
+    expect(simplifyToCount(highLatitude, 3)).toEqual([0, 2, 4]);
+  });
+  it("T42: explicit waypoint count below available waypoints adds a warning", () => {
+    const waypoints: ParsedTrack = { format: "kml", kind: "waypoints", name: "Stops", line: [], waypoints: [
+      { name: "A", lng: 0, lat: 0, desc: "" }, { name: "B", lng: 1, lat: 0, desc: "" }, { name: "C", lng: 2, lat: 0, desc: "" },
+    ], warnings: [] };
+    expect(pickStops(waypoints, 2)).toHaveLength(3);
+    expect(waypoints.warnings).toEqual(["Requested 2 stops, but all 3 waypoints are kept."]);
+  });
 });

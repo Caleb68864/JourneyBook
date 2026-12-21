@@ -260,10 +260,11 @@ export function inputFromArgs(args: readonly string[]): Omit<RenderAtlasInput, "
   const locations: RenderLocation[] = [];
   if (trackPathArg) {
     const stopCount = trackStopsRaw === undefined ? 10 : Number(trackStopsRaw);
+    const explicitStopCount = trackStopsRaw === undefined ? undefined : stopCount;
     if (!Number.isInteger(stopCount) || stopCount < 2 || stopCount > 50) {
       throw new Error("Stops must be a whole number from 2 to 50.");
     }
-    const track = loadTrack(trackPathArg, stopCount);
+    const track = loadTrack(trackPathArg, explicitStopCount);
     locations.push(...track.locations);
     trackWaypoints = track.waypoints;
     importedPath = track.path;

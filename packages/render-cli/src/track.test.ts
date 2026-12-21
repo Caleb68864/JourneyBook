@@ -55,4 +55,8 @@ describe("loadTrack", () => {
     const value = loadTrack(gpx, 2);
     expect(geodesicDistanceMeters(value.path[0]!, value.path.at(-1)!)).toBeGreaterThan(0);
   });
+  it("T20: a waypoint file warns only when a stop count was asked for", () => {
+    expect(loadTrack(kml).warnings).toEqual([]);
+    expect(loadTrack(kml, 2).warnings).toEqual(["Requested 2 stops, but all 3 waypoints are kept."]);
+  });
 });

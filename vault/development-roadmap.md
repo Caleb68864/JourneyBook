@@ -22,6 +22,36 @@ source_urls:
 
 # Development Roadmap
 
+## Resume checkpoint — 2026-12-14 (final state of this session)
+
+- **Merged PRs this session:** none. No PR opened (unaudited Luna code must not merge). Branch `work/2026-12-14` is pushed; worktree `/home/caleb/Projects/JourneyBook-wt-1214` is **left in place** and fully committed.
+- **Commits on the branch:** `2373ae3` roadmap (docs); `c5735e0` specs queue `project/specs-1214` + `project/tools/vt.sh` test wrapper; `9b71ee2` WIP Luna specs 01-04 (atlas-core; also contains spec 05's `trip-summary.ts` edits); `baf1c6c` WIP Luna spec 05 `render-cli/src/census.ts`. WIP commits used `--no-verify`: **docs/decisions.md entry still has to be written** before a normal commit.
+- **Luna queue state** (`project/specs-1214`): 01 trip-plan revisit (R1) done, audit clean. 02 track-parse (R2-R5, R7) done, audit clean. 03 trip-yaml (R5-R6) done, audit clean. 04 track-stops (R8, R10 warning) done, audit clean. 05 census bounds + distance text (R11, R12) runner state done, **audit unfinished** (killed after pass 2 when the owner paused Codex; passes 1-2 each fixed things, so it was not yet clean).
+- **Tests on the WIP tree:** atlas-core 294, map-sources 141, pdf-client 124, web 260 pass. render-cli has **1 failure: `trip-cli.test.ts` T08 "looks up only addresses and preserves the source bytes"** (exit 1 vs 0); it passes on the pre-WIP code, so spec 05's `census.ts` change (redirect/size cap) broke the mocked lookup. render-worker not re-read after the stop. Do not merge until that is fixed.
+- **Not done:** R9 (challenge prompt truncation) and R10's file-level reject have no spec yet; the .NET suites were not run.
+- **Resume needs Codex: owner paused it on 2026-12-14.** When allowed: `cd /home/caleb/Projects/JourneyBook-wt-1214; python3 /home/caleb/Projects/codex-luna/run_specs.py --repo . --specs project/specs-1214 --audit 5 --only 05` (put a pnpm shim for `~/.local/share/pnpm/.tools/pnpm/10.33.0/node_modules/pnpm/bin/pnpm.cjs` on PATH; test command is `project/tools/vt.sh`, baseline 1,095 TS tests before the work). Have Luna fix T08 in spec 05, run the audit, then `project/tools/vt.sh`, write the decisions.md entry, open the PR, merge on green CI, remove the worktree.
+- Luna writes its reports where the spec says; an earlier mistake made it overwrite `project/specs/reports/01-05.md` (restored from git).
+
+## Review of the trip / GPX / challenge code — 2026-12-14
+
+Independent review of PRs #26 and #27. Each item below was reproduced against built `dist` unless marked unverified. Open until ticked.
+
+- [x] **R1 (med): a route that revisits a stop emits duplicate address pages and ids.** `packages/atlas-core/src/trip-plan.ts`, ordered-pages loop in `buildTripAtlas`: `addStopPages` is guarded by `emitted`, the address-stop and approach-leg pages are not. `route:[A,B,A]` with an address `near: A` gives ids `L1,L2,R1..R4,L3,L2`. Fix: guard the whole block with an emitted set; test a revisiting route with an address.
+- [x] **R2 (med): the XML reader rejects `>` inside an attribute value.** `packages/atlas-core/src/track-parse.ts` `xml()` finds the tag end with `indexOf(">")`. Fix: scan for the closing `>` tracking quote state (as the DOCTYPE branch does).
+- [x] **R3 (med): KML coordinates with spaces after commas (`1, 2, 0`) are rejected.** Fix: normalise `/\s*,\s*/g` to `,` before splitting on whitespace.
+- [x] **R4 (med): several GPX `<trk>` or KML LineStrings are silently cut to the first.** Fix: join them in order (as segments already are), or warn.
+- [x] **R5 (low/med): deep nesting leaks a raw `RangeError`** from recursion in `track-parse.ts` (`all`, `content`) and `trip-yaml.ts` (`parseBlock`, `Flow.value`). Fix: cap depth (~100) with the friendly error.
+- [x] **R6 (low/med): trip YAML scalars are stricter than YAML 1.2 core.** `+40.5`, `.5`, `1.` read as strings ("lat must be a number" misleads); `\uXXXX` escapes are not decoded; quoted keys rejected; CR-only line endings mis-parse. Fix each in `trip-yaml.ts`.
+- [x] **R7 (low): lone surrogates reach names and CSV** (`cleanName` slices at 80 UTF-16 units; `&#xD800;` decodes). Fix: slice by code point, reject surrogate code points.
+- [x] **R8 (low): `simplifyToCount` ignores the antimeridian** (`track-stops.ts`). Fix: wrap dlng to [-180,180].
+- [ ] **R9 (low, unverified): challenge prompts are cut to one line** (`challenge-pages.tsx` maxLines 1 at 7pt); an 80-character label hides the options. Fix: truncate the label in `challenge.ts` or allow two lines.
+- [ ] **R10 (low): `--track-stops` is silently ignored for waypoint-only files** (`pickStops`); 300 waypoints fail later at the 200-page limit with no reason. Fix: warn, or reject over 50 waypoints with a clear message.
+- [ ] **R11 (low, unverified): the Census lookup has no response-size cap and follows redirects** (`census.ts`). Fix: `redirect: "error"`, cap the body.
+- [ ] **R12 (low): `tripDistanceText` prints "about 1 mi (1 km)" for 0 m and anything under ~1.3 mi** (`Math.max(1, ...)`). Level 3 challenge answers include zone and letters while the prompt asks for "the four numbers". `stopsToCsv` does not neutralise a leading `=`, `+`, `-`, `@`.
+- [x] ~~GPX malformed-coordinate handling~~ already satisfied: parser test T09 and the web import path surface the error (web suite 260 passing).
+
+Baseline 2026-12-14: TS 273 + 124 + 141 + 260 + 248 + 49 = 1,095 passing.
+
 ## Queue update — 2026-12-07
 
 - **Trip atlas (CLI) — implemented and merged.** (Specs 06 and 07 reported partial only because the sandbox blocked the .NET test host; the full suite passes outside it.) Schema and YAML input, trip planning and corridor coverage, leg table, estimates, places conversion, mocked Census lookup, and the public example are present. The complete TypeScript suites pass; see [Trip atlas (CLI)](../vault/staged-build-roadmap.md#stage-10-post-mvp-paths). Example output is 25 pages and the no-basemap render takes 1.88 seconds. The 2026 Census places list (32,363 places) is committed; a real private trip resolves its towns from it and renders to 29 pages with basemap. Still to do: web/API wiring, owner decision on a road-routing server, optional closer address scale, and multiple challenge levels. A printed copy and a live geocoder run from the CLI were not verified.

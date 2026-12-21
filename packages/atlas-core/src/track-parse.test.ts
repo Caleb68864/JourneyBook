@@ -50,4 +50,35 @@ describe("parseTrackFile", () => {
   it("T10: rejects a DOCTYPE internal subset", () => { expect(()=>parseTrackFile(`<!DOCTYPE x [<!ENTITY a "b">]><gpx/>`)).toThrow("That file is not valid GPX or KML, so it could not be imported."); });
   it("T11: rejects more than 100000 points", () => { const pts=Array.from({length:100001},()=>point("1")).join(""); expect(()=>parseTrackFile(track(`<trk>${pts}</trk>`))).toThrow("That track has more than 100000 points; trim it first."); });
   it("T12: accepts a UTF-8 BOM", () => { expect(parseTrackFile(`\uFEFF${gpx}`).name).toBe("Ridge Walk"); });
+  it("T13: parses a greater-than sign inside a quoted attribute", () => {
+    expect(parseTrackFile(`<gpx><wpt lat="1" lon="2" x="a>b"/></gpx>`).waypoints).toMatchObject([{lng:2,lat:1}]);
+  });
+  it("T14: accepts spaces around KML coordinate commas", () => {
+    expect(parseTrackFile(`<kml><LineString><coordinates>1, 2, 0 3, 4, 0</coordinates></LineString></kml>`).line).toEqual([{lng:1,lat:2},{lng:3,lat:4}]);
+  });
+  it("T15: joins all GPX tracks and KML LineStrings in document order", () => {
+    expect(parseTrackFile(track(`<trk><trkpt lat="1" lon="2"/></trk><trk><trkpt lat="3" lon="4"/></trk>`)).line).toEqual([{lng:2,lat:1},{lng:4,lat:3}]);
+    expect(parseTrackFile(`<kml><LineString><coordinates>1,2 3,4</coordinates></LineString><LineString><coordinates>5,6 7,8</coordinates></LineString></kml>`).line).toEqual([{lng:1,lat:2},{lng:3,lat:4},{lng:5,lat:6},{lng:7,lat:8}]);
+  });
+  it("T16: rejects excessive XML nesting with the standard invalid-file message", () => {
+    expect(() => parseTrackFile(`<gpx>${"<a>".repeat(200000)}${"</a>".repeat(200000)}</gpx>`)).toThrow("That file is not valid GPX or KML, so it could not be imported.");
+  });
+  it("T18: enforces the nesting limit on self-closing elements too", () => {
+    expect(() => parseTrackFile(`<gpx>${"<a>".repeat(99)}<b/></gpx>`)).toThrow("That file is not valid GPX or KML, so it could not be imported.");
+  });
+  it("T17: truncates names by code point and leaves surrogate entities undecoded", () => {
+    const name = `${"a".repeat(79)}😀z`;
+    const parsed = parseTrackFile(track(`<wpt lat="1" lon="2"><name>${name}</name></wpt><wpt lat="3" lon="4"><name>&#xD800;</name></wpt>`));
+    expect(parsed.waypoints[0]?.name).toBe(`${"a".repeat(79)}😀`);
+    const loneSurrogate = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])/;
+    expect(parsed.waypoints.map(w => w.name).join("")).not.toMatch(loneSurrogate);
+  });
+  it("T19: accepts spaces after commas in a KML Point", () => {
+    const parsed = parseTrackFile("<kml><Placemark><name>P</name><Point><coordinates>1, 2, 0</coordinates></Point></Placemark></kml>");
+    expect(parsed.waypoints[0]).toMatchObject({ lng: 1, lat: 2 });
+  });
+  it("T20: truncates descriptions by code point", () => {
+    const parsed = parseTrackFile(track(`<wpt lat="1" lon="2"><name>A</name><desc>${"a".repeat(199)}😀z</desc></wpt>`));
+    expect(parsed.waypoints[0]?.desc).toBe(`${"a".repeat(199)}😀`);
+  });
 });

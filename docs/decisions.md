@@ -1875,3 +1875,12 @@ Each entry follows this shape:
 - Surfaces: dotnet/JourneyBook.Infrastructure/Migrations/JourneyBookDbContextModelSnapshot.cs
 - Watch: write snapshot changes with `dotnet ef migrations add`, never by hand; `harness/checks/migrations-current.sh` catches drift locally.
 - Commit: this commit (trip atlas branch, PR #27)
+
+## 2026-12-21 — Trip and track input hardening, findings R1-R8
+- Symptom: a trip route that revisits a stop emitted its nearby-address pages twice (duplicate page ids); the track reader rejected `>` inside an attribute, KML coordinates with spaces after commas, and silently kept only the first GPX `<trk>` or KML LineString; deeply nested GPX/KML/YAML leaked a raw `RangeError`; trip YAML read `+40.5`, `.5`, `1.` as strings, ignored `\uXXXX` escapes, quoted keys and CR-only line endings; names could be cut inside a surrogate pair; `simplifyToCount` ignored the antimeridian; `--track-stops` was silently ignored for waypoint-only files.
+- Fix: `trip-plan.ts` emits each address excursion once; `track-parse.ts` scans tags with quote state, normalises KML comma spacing, joins multiple tracks in order, caps depth at 100, slices names by code point and refuses surrogate entities; `trip-yaml.ts` follows YAML 1.2 core for numbers, escapes, quoted keys and CR line endings, with a depth cap; `track-stops.ts` wraps longitude offsets and scales by mean latitude, and warns when a requested stop count is below the waypoint count. Census response bounds (R11) and distance text (R12) are NOT in this change.
+- Evidence: each fix has a regression test that fails on the old code (trip-plan T13, track-parse T13-T17, trip-yaml T50-T56, track-stops T40-T42). The Luna audit for specs 01-04 was clean; the suites were re-run by hand on 2026-12-21.
+- Surfaces: packages/atlas-core/src/{trip-plan,track-parse,trip-yaml,track-stops,trip-summary}.ts and their tests
+- Review fixes (independent reviewer): the "requested N stops" warning fires only when a stop count was actually given (CLI no longer passes its default 10) and the web import now shows it; quoted YAML keys are unquoted once; KML Point coordinates accept `1, 2`; descriptions are cut by code point; T40 and T55 now fail without their fixes. The spec 01-04 change to `tripDistanceText` was backed out (R12 is redone with spec 05).
+- Watch: the multi-track join keeps the first track's name; the document root counts toward the 100-element depth cap.
+- Commit: PR blitz/r1-r8

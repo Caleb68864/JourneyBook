@@ -26,3 +26,38 @@ describe("readTripYaml", () => {
   it("T10: treats CRLF and BOM input like plain LF",()=>{const plain="a: [1, 2]\nb: x";expect(readTripYaml(`\uFEFF${plain.replaceAll("\n","\r\n")}`)).toEqual(readTripYaml(plain));});
   it("T11: handles empty input and top level sequences",()=>{expect(readTripYaml("")).toBeNull();expect(readTripYaml("# only\n\n")).toBeNull();expect(readTripYaml("- a")).toEqual(["a"]);});
 });
+
+describe("readTripYaml gap regressions", () => {
+  it("T50: parses signed decimal numbers", () => expect(readTripYaml("lat: +40.5")).toEqual({ lat: 40.5 }));
+  it("T51: parses decimals without an integer or fractional digit", () => {
+    expect(readTripYaml("a: .5\nb: 1.")).toEqual({ a: 0.5, b: 1 });
+    for (const value of ["1e", "--1", "."]) expect(readTripYaml(`x: ${value}`)).toEqual({ x: value });
+  });
+  it("T52: decodes Unicode, hex, and slash double quoted escapes", () => {
+    expect(readTripYaml(String.raw`a: "\u00e9"` + "\nb: " + String.raw`"\x2f"` + "\nc: " + String.raw`"\/"`)).toEqual({ a: "é", b: "/", c: "/" });
+  });
+  it("T53: accepts quoted mapping keys and rejects dangerous quoted keys", () => {
+    expect(readTripYaml('"a b": 1\n\'c d\': 2')).toEqual({ "a b": 1, "c d": 2 });
+    expect(() => readTripYaml('"__proto__": 1')).toThrow('Trip YAML line 1: key "__proto__" is not allowed');
+    expect(() => readTripYaml('"a b": 1\n\'a b\': 2')).toThrow('duplicate key "a b"');
+  });
+  it("T54: parses CR-only line endings", () => expect(readTripYaml("a: 1\rb: 2")).toEqual({ a: 1, b: 2 }));
+  it("T55: rejects deeply nested flow input with a parser error", () => {
+    let error: unknown;
+    try { readTripYaml(`a: ${"[".repeat(100000)}${"]".repeat(100000)}`); } catch (e) { error = e; }
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(RangeError);
+  });
+  it("T56: rejects deeply nested block input with a parser error", () => {
+    const input = Array.from({ length: 20000 }, (_, i) => `${" ".repeat(i * 2)}k${i}:`).join("\n");
+    let error: unknown;
+    try { readTripYaml(input); } catch (e) { error = e; }
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(RangeError);
+  });
+  it("T57: a quoted key is unquoted once", () => {
+    expect(readTripYaml("'\"a\"': 1")).toEqual({ '"a"': 1 });
+    expect(() => readTripYaml("'\"a\"': 1\n'\"a\"': 2")).toThrow(/duplicate key/);
+    expect(readTripYaml("{'\"a\"': 1}")).toEqual({ '"a"': 1 });
+  });
+});

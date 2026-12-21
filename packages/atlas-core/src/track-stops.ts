@@ -15,9 +15,15 @@ export interface TrackStop { name: string; lng: number; lat: number; notes: stri
 export function simplifyToCount(line: readonly TrackPoint[], count: number): number[] {
   if (line.length < 2) return line.map((_, i) => i);
   const target = Math.max(2, Math.min(line.length, Math.trunc(count)));
-  const lat0 = line[0]!.lat * Math.PI / 180, lng0 = line[0]!.lng;
-  const scaleX = Math.cos(lat0) * 111319.49, scaleY = 111319.49;
-  const xs = line.map(p => (p.lng - lng0) * scaleX), ys = line.map(p => (p.lat - line[0]!.lat) * scaleY);
+  const lat0 = line[0]!.lat, lng0 = line[0]!.lng;
+  const meanLat = line.reduce((sum, p) => sum + p.lat, 0) / line.length;
+  const scaleX = Math.cos(meanLat * Math.PI / 180) * 111319.49, scaleY = 111319.49;
+  const xs = line.map(p => {
+    const delta = p.lng - lng0;
+    const wrappedDelta = ((delta + 180) % 360 + 360) % 360 - 180;
+    return wrappedDelta * scaleX;
+  });
+  const ys = line.map(p => (p.lat - lat0) * scaleY);
   const distance = (i: number, a: number, b: number): number => {
     const dx = xs[b]! - xs[a]!, dy = ys[b]! - ys[a]!;
     if (dx === 0 && dy === 0) return Math.hypot(xs[i]! - xs[a]!, ys[i]! - ys[a]!);
@@ -45,9 +51,15 @@ export function simplifyToCount(line: readonly TrackPoint[], count: number): num
 }
 
 /** Chooses named stops from a parsed track. */
-export function pickStops(track: ParsedTrack, count = DEFAULT_TRACK_STOPS): TrackStop[] {
+export function pickStops(track: ParsedTrack, requestedCount?: number): TrackStop[] {
+  const count = requestedCount ?? DEFAULT_TRACK_STOPS;
   if (!Number.isInteger(count) || count < MIN_TRACK_STOPS || count > MAX_TRACK_STOPS) throw new Error("Stops must be a whole number from 2 to 50.");
-  if (track.kind === "waypoints") return track.waypoints.map((p, sourceIndex) => ({ name: p.name, lng: p.lng, lat: p.lat, notes: p.desc, sourceIndex }));
+  if (track.kind === "waypoints") {
+    if (requestedCount !== undefined && count < track.waypoints.length) {
+      track.warnings.push(`Requested ${count} stops, but all ${track.waypoints.length} waypoints are kept.`);
+    }
+    return track.waypoints.map((p, sourceIndex) => ({ name: p.name, lng: p.lng, lat: p.lat, notes: p.desc, sourceIndex }));
+  }
   return simplifyToCount(track.line, count).map((sourceIndex, n) => {
     const p = track.line[sourceIndex]!;
     return { name: `${track.name} ${n + 1}`, lng: p.lng, lat: p.lat, notes: "", sourceIndex };
