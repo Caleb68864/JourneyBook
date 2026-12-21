@@ -36,14 +36,14 @@ source_urls:
 
 Independent review of PRs #26 and #27. Each item below was reproduced against built `dist` unless marked unverified. Open until ticked.
 
-- [ ] **R1 (med): a route that revisits a stop emits duplicate address pages and ids.** `packages/atlas-core/src/trip-plan.ts`, ordered-pages loop in `buildTripAtlas`: `addStopPages` is guarded by `emitted`, the address-stop and approach-leg pages are not. `route:[A,B,A]` with an address `near: A` gives ids `L1,L2,R1..R4,L3,L2`. Fix: guard the whole block with an emitted set; test a revisiting route with an address.
-- [ ] **R2 (med): the XML reader rejects `>` inside an attribute value.** `packages/atlas-core/src/track-parse.ts` `xml()` finds the tag end with `indexOf(">")`. Fix: scan for the closing `>` tracking quote state (as the DOCTYPE branch does).
-- [ ] **R3 (med): KML coordinates with spaces after commas (`1, 2, 0`) are rejected.** Fix: normalise `/\s*,\s*/g` to `,` before splitting on whitespace.
-- [ ] **R4 (med): several GPX `<trk>` or KML LineStrings are silently cut to the first.** Fix: join them in order (as segments already are), or warn.
-- [ ] **R5 (low/med): deep nesting leaks a raw `RangeError`** from recursion in `track-parse.ts` (`all`, `content`) and `trip-yaml.ts` (`parseBlock`, `Flow.value`). Fix: cap depth (~100) with the friendly error.
-- [ ] **R6 (low/med): trip YAML scalars are stricter than YAML 1.2 core.** `+40.5`, `.5`, `1.` read as strings ("lat must be a number" misleads); `\uXXXX` escapes are not decoded; quoted keys rejected; CR-only line endings mis-parse. Fix each in `trip-yaml.ts`.
-- [ ] **R7 (low): lone surrogates reach names and CSV** (`cleanName` slices at 80 UTF-16 units; `&#xD800;` decodes). Fix: slice by code point, reject surrogate code points.
-- [ ] **R8 (low): `simplifyToCount` ignores the antimeridian** (`track-stops.ts`). Fix: wrap dlng to [-180,180].
+- [x] **R1 (med): a route that revisits a stop emits duplicate address pages and ids.** `packages/atlas-core/src/trip-plan.ts`, ordered-pages loop in `buildTripAtlas`: `addStopPages` is guarded by `emitted`, the address-stop and approach-leg pages are not. `route:[A,B,A]` with an address `near: A` gives ids `L1,L2,R1..R4,L3,L2`. Fix: guard the whole block with an emitted set; test a revisiting route with an address.
+- [x] **R2 (med): the XML reader rejects `>` inside an attribute value.** `packages/atlas-core/src/track-parse.ts` `xml()` finds the tag end with `indexOf(">")`. Fix: scan for the closing `>` tracking quote state (as the DOCTYPE branch does).
+- [x] **R3 (med): KML coordinates with spaces after commas (`1, 2, 0`) are rejected.** Fix: normalise `/\s*,\s*/g` to `,` before splitting on whitespace.
+- [x] **R4 (med): several GPX `<trk>` or KML LineStrings are silently cut to the first.** Fix: join them in order (as segments already are), or warn.
+- [x] **R5 (low/med): deep nesting leaks a raw `RangeError`** from recursion in `track-parse.ts` (`all`, `content`) and `trip-yaml.ts` (`parseBlock`, `Flow.value`). Fix: cap depth (~100) with the friendly error.
+- [x] **R6 (low/med): trip YAML scalars are stricter than YAML 1.2 core.** `+40.5`, `.5`, `1.` read as strings ("lat must be a number" misleads); `\uXXXX` escapes are not decoded; quoted keys rejected; CR-only line endings mis-parse. Fix each in `trip-yaml.ts`.
+- [x] **R7 (low): lone surrogates reach names and CSV** (`cleanName` slices at 80 UTF-16 units; `&#xD800;` decodes). Fix: slice by code point, reject surrogate code points.
+- [x] **R8 (low): `simplifyToCount` ignores the antimeridian** (`track-stops.ts`). Fix: wrap dlng to [-180,180].
 - [ ] **R9 (low, unverified): challenge prompts are cut to one line** (`challenge-pages.tsx` maxLines 1 at 7pt); an 80-character label hides the options. Fix: truncate the label in `challenge.ts` or allow two lines.
 - [ ] **R10 (low): `--track-stops` is silently ignored for waypoint-only files** (`pickStops`); 300 waypoints fail later at the 200-page limit with no reason. Fix: warn, or reject over 50 waypoints with a clear message.
 - [ ] **R11 (low, unverified): the Census lookup has no response-size cap and follows redirects** (`census.ts`). Fix: `redirect: "error"`, cap the body.

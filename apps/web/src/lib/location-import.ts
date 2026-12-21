@@ -9,7 +9,7 @@
  * cannot be imported here because it is the Node side of the render path.
  */
 
-import { looksLikeTrackFile, parseTrackFile, trackToLocationCsv } from "@journeybook/atlas-core";
+import { looksLikeTrackFile, parseTrackFile, pickStops, trackToLocationCsv } from "@journeybook/atlas-core";
 
 const CSV_HEADER = "name,lng,lat,notes,scale,pin,color,zoom";
 
@@ -20,8 +20,11 @@ export function locationImportToCsv(text: string, options?: { trackStops?: numbe
 }
 
 /** Returns parser warnings so a successful import can explain ignored track data. */
-export function locationImportNotes(text: string): string[] {
-  return looksLikeTrackFile(text) ? parseTrackFile(text).warnings : [];
+export function locationImportNotes(text: string, options?: { trackStops?: number }): string[] {
+  if (!looksLikeTrackFile(text)) return [];
+  const track = parseTrackFile(text);
+  pickStops(track, options?.trackStops); // adds the "stops requested" warning to track.warnings
+  return track.warnings;
 }
 
 type Loose = Record<string, unknown>;

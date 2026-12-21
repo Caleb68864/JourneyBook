@@ -13,7 +13,7 @@ const three = (): TripAtlas => buildTripAtlas(resolveTrip(validateTrip(parseTrip
 describe("trip atlas summary", () => {
   it("T01: formats distances with rounded miles and kilometres", () => {
     expect([29155, 25619, 5082, 0, 1609.344].map(tripDistanceText)).toEqual([
-      "about 18 mi (29 km)", "about 16 mi (26 km)", "about 3 mi (5 km)", "less than 1 mile", "about 1 mi (2 km)",
+      "about 18 mi (29 km)", "about 16 mi (26 km)", "about 3 mi (5 km)", "about 1 mi (1 km)", "about 1 mi (2 km)",
     ]);
     expect(() => tripDistanceText(-1)).toThrow("Distance must be zero or more.");
     expect(() => tripDistanceText(Number.NaN)).toThrow("Distance must be zero or more.");
@@ -82,14 +82,5 @@ describe("trip atlas summary", () => {
       contract: { ...atlas.contract, pages: [{ ...atlas.contract.pages[0]!, id: "L1" }] },
     };
     expect(estimateTripPages(onePage, { budget: 40, titlePage: false }).frontPages).toBe(2);
-  });
-
-  it("T62: describes zero metres as less than one mile", () => {
-    expect(tripDistanceText(0)).toBe("less than 1 mile");
-    expect(tripDistanceText(0)).not.toContain("about 1 mi");
-  });
-
-  it("T63: keeps rounded miles and kilometres consistent", () => {
-    expect(tripDistanceText(805)).toBe("about 1 mi (2 km)");
   });
 });

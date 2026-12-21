@@ -66,7 +66,7 @@ const child = (n: Node, name: string): Node | undefined => n.children.find(c => 
 const content = (n: Node | undefined): string => n ? n.text + n.children.map(content).join("") : "";
 function removeControls(v: string): string { return Array.from(v, c => { const n=c.codePointAt(0)!; return n<32 || (n>=127 && n<=159) ? " " : c; }).join(""); }
 function cleanName(v: string): string { return Array.from(removeControls(v).replace(/\s+/g, " ").trim()).slice(0, 80).join(""); }
-function cleanDesc(v: string): string { return removeControls(v.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim().slice(0, 200); }
+function cleanDesc(v: string): string { const t = removeControls(v.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim(); return Array.from(t).slice(0, 200).join(""); }
 function number(v: string | undefined): number | undefined { if (v === undefined || !/^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(v)) return undefined; const n = Number(v); return Number.isFinite(n) ? n : undefined; }
 function point(lngText: string | undefined, latText: string | undefined, where: string): TrackPoint {
   const lng = number(lngText), lat = number(latText); if (lng === undefined || lat === undefined || lng < -180 || lng > 180 || lat < -90 || lat > 90) throw Error(`${where}: ${COORD}`); return { lng, lat };
@@ -95,7 +95,7 @@ export function parseTrackFile(input: string): ParsedTrack {
     const placemarks=all(root,"placemark"), docName=cleanName(content(child(all(root,"document")[0] ?? root,"name")));
     const hasUsableLine=lineNodes.length>=2, candidates=placemarks.map((pm,i)=>({pm,i,p:all(pm,"point")[0]})).filter((v)=>v.p);
     exceeds(candidates.length);
-    for (const {pm,i,p} of candidates) { const c=content(child(p!,"coordinates")).trim().split(/\s+/)[0]; const tuple=c?.split(",") ?? []; let coord:TrackPoint; if(hasUsableLine) coord={lng:number(tuple[0]) ?? 0,lat:number(tuple[1]) ?? 0}; else coord=point(tuple[0],tuple[1],`Placemark ${i+1}`); rawWaypoints.push({ node:pm, coord, name:cleanName(content(child(pm,"name"))) || `Waypoint ${rawWaypoints.length+1}`, desc:cleanDesc(content(child(pm,"description"))), where:`Placemark ${i+1}` }); }
+    for (const {pm,i,p} of candidates) { const c=content(child(p!,"coordinates")).replace(/\s*,\s*/g, ",").trim().split(/\s+/)[0]; const tuple=c?.split(",") ?? []; let coord:TrackPoint; if(hasUsableLine) coord={lng:number(tuple[0]) ?? 0,lat:number(tuple[1]) ?? 0}; else coord=point(tuple[0],tuple[1],`Placemark ${i+1}`); rawWaypoints.push({ node:pm, coord, name:cleanName(content(child(pm,"name"))) || `Waypoint ${rawWaypoints.length+1}`, desc:cleanDesc(content(child(pm,"description"))), where:`Placemark ${i+1}` }); }
     if (!lineName) lineName=docName;
   }
   if (format === "gpx") exceeds(lineNodes.length);

@@ -43,6 +43,9 @@ describe("locationImportToCsv", () => {
     expect(locationImportNotes(warned)).toEqual(["Ignored 2 waypoint(s): the track is used for the stops."]);
     expect(locationImportNotes(threePointGpx)).toEqual([]);
     expect(locationImportNotes("[]")).toEqual([]);
+    const wpts = '<kml><Placemark><name>A</name><Point><coordinates>1,2</coordinates></Point></Placemark><Placemark><name>B</name><Point><coordinates>3,4</coordinates></Point></Placemark><Placemark><name>C</name><Point><coordinates>5,6</coordinates></Point></Placemark></kml>';
+    expect(locationImportNotes(wpts, { trackStops: 2 })).toEqual(["Requested 2 stops, but all 3 waypoints are kept."]);
+    expect(locationImportNotes(wpts)).toEqual([]);
     expect(locationImportNotes("name,lng,lat\nA,1,2\n")).toEqual([]);
   });
 

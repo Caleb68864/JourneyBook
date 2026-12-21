@@ -15,7 +15,7 @@ export interface LoadedTrack {
 }
 
 /** Loads a track through the shared locations validator so imported stops match CSV behavior. */
-export function loadTrack(path: string, stopCount: number): LoadedTrack {
+export function loadTrack(path: string, stopCount?: number): LoadedTrack {
   let bytes: Buffer;
   try { bytes = readFileSync(path); } catch { throw new Error(`Cannot read the track file: ${basename(path)}.`); }
   if (bytes.byteLength > 5 * 1024 * 1024) throw new Error("That track file is larger than 5 MB.");

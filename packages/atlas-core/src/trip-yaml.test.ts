@@ -44,7 +44,7 @@ describe("readTripYaml gap regressions", () => {
   it("T54: parses CR-only line endings", () => expect(readTripYaml("a: 1\rb: 2")).toEqual({ a: 1, b: 2 }));
   it("T55: rejects deeply nested flow input with a parser error", () => {
     let error: unknown;
-    try { readTripYaml(`a: ${"[".repeat(100000)}`); } catch (e) { error = e; }
+    try { readTripYaml(`a: ${"[".repeat(100000)}${"]".repeat(100000)}`); } catch (e) { error = e; }
     expect(error).toBeInstanceOf(Error);
     expect(error).not.toBeInstanceOf(RangeError);
   });
@@ -54,5 +54,10 @@ describe("readTripYaml gap regressions", () => {
     try { readTripYaml(input); } catch (e) { error = e; }
     expect(error).toBeInstanceOf(Error);
     expect(error).not.toBeInstanceOf(RangeError);
+  });
+  it("T57: a quoted key is unquoted once", () => {
+    expect(readTripYaml("'\"a\"': 1")).toEqual({ '"a"': 1 });
+    expect(() => readTripYaml("'\"a\"': 1\n'\"a\"': 2")).toThrow(/duplicate key/);
+    expect(readTripYaml("{'\"a\"': 1}")).toEqual({ '"a"': 1 });
   });
 });

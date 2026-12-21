@@ -108,7 +108,7 @@ export function LocationList({
         throw new Error("Stops must be a whole number from 2 to 50.");
       }
       const count = await onImport(locationImportToCsv(text, { trackStops: stopCount }));
-      const notes = locationImportNotes(text);
+      const notes = locationImportNotes(text, { trackStops: stopCount });
       setImportMsg([`Imported ${count} location${count === 1 ? "" : "s"}.`, ...notes].join(" "));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to import locations.");

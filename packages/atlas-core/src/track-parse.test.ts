@@ -73,4 +73,12 @@ describe("parseTrackFile", () => {
     const loneSurrogate = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])/;
     expect(parsed.waypoints.map(w => w.name).join("")).not.toMatch(loneSurrogate);
   });
+  it("T19: accepts spaces after commas in a KML Point", () => {
+    const parsed = parseTrackFile("<kml><Placemark><name>P</name><Point><coordinates>1, 2, 0</coordinates></Point></Placemark></kml>");
+    expect(parsed.waypoints[0]).toMatchObject({ lng: 1, lat: 2 });
+  });
+  it("T20: truncates descriptions by code point", () => {
+    const parsed = parseTrackFile(track(`<wpt lat="1" lon="2"><name>A</name><desc>${"a".repeat(199)}😀z</desc></wpt>`));
+    expect(parsed.waypoints[0]?.desc).toBe(`${"a".repeat(199)}😀`);
+  });
 });

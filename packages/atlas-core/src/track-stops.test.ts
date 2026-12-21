@@ -66,6 +66,10 @@ describe("track stops", () => {
     const acrossFour = [{ lng: 179, lat: 0 }, { lng: 179.5, lat: 0.2 }, { lng: -179.5, lat: 0.2 }, { lng: -179, lat: 0 }];
     const centeredFour = [{ lng: -1, lat: 0 }, { lng: -0.5, lat: 0.2 }, { lng: 0.5, lat: 0.2 }, { lng: 1, lat: 0 }];
     expect(simplifyToCount(acrossFour, 3)).toEqual(simplifyToCount(centeredFour, 3));
+    const acrossFive = [{ lng: 179, lat: 0 }, { lng: 179.5, lat: 0.3 }, { lng: -179.5, lat: 0.1 }, { lng: -179, lat: 0.2 }, { lng: -178, lat: 1 }];
+    const centeredFive = [{ lng: -1, lat: 0 }, { lng: -0.5, lat: 0.3 }, { lng: 0.5, lat: 0.1 }, { lng: 1, lat: 0.2 }, { lng: 2, lat: 1 }];
+    expect(simplifyToCount(acrossFive, 3)).toEqual(simplifyToCount(centeredFive, 3));
+    expect(simplifyToCount(acrossFive, 3)).toEqual([0, 3, 4]);
   });
   it("T41: high-latitude simplification scales longitude using mean latitude", () => {
     const highLatitude = [

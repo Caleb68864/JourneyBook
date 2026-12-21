@@ -54,11 +54,10 @@ class Flow {
     const raw=this.s.slice(start,this.i).trim(); if (!raw) fail(this.line,"expected a scalar"); return scalar(raw,this.line,true);
   }
   private sequence(): JsonValue[] { this.i++; const a: JsonValue[]=[]; this.ws(); if(this.s[this.i]==="]"){this.i++;return a;} while(true){a.push(this.value());this.ws();const c=this.s[this.i++];if(c==="]")return a;if(c!==",")fail(this.line,"expected a scalar");this.ws();if(this.s[this.i]==="]"){this.i++;return a;}} }
-  private mapping(): { [key:string]: JsonValue } { this.i++; const o: { [key:string]: JsonValue }={};this.ws();if(this.s[this.i]==="}"){this.i++;return o;}while(true){this.ws();const start=this.i;while(this.i<this.s.length&&!/[,:}]/.test(this.s[this.i]!))this.i++;const key=this.s.slice(start,this.i).trim();if(this.s[this.i++]!==":"||!key)fail(this.line,"expected a scalar");const decoded=scalar(key,this.line,true);if(typeof decoded!=="string")fail(this.line,"expected a scalar");setKey(o,key,decoded,this.line);const v=this.value();o[decoded]=v;this.ws();const c=this.s[this.i++];if(c==="}")return o;if(c!==",")fail(this.line,"expected a scalar");this.ws();if(this.s[this.i]==="}"){this.i++;return o;}} }
+  private mapping(): { [key:string]: JsonValue } { this.i++; const o: { [key:string]: JsonValue }={};this.ws();if(this.s[this.i]==="}"){this.i++;return o;}while(true){this.ws();const start=this.i;while(this.i<this.s.length&&!/[,:}]/.test(this.s[this.i]!))this.i++;const key=this.s.slice(start,this.i).trim();if(this.s[this.i++]!==":"||!key)fail(this.line,"expected a scalar");const decoded=scalar(key,this.line,true);if(typeof decoded!=="string")fail(this.line,"expected a scalar");setKey(o,decoded,decoded,this.line);const v=this.value();o[decoded]=v;this.ws();const c=this.s[this.i++];if(c==="}")return o;if(c!==",")fail(this.line,"expected a scalar");this.ws();if(this.s[this.i]==="}"){this.i++;return o;}} }
 }
 function setKey(o: { [key: string]: JsonValue }, key: string, _v: JsonValue, line: number): void {
-  const k = key.startsWith('"') || key.startsWith("'") ? scalar(key,line) : key;
-  if (typeof k !== "string") fail(line,"expected a scalar");
+  const k = key;
   if (FORBIDDEN.has(k)) fail(line,`key "${k}" is not allowed`);
   if (Object.hasOwn(o,k)) fail(line,`duplicate key "${k}"`);
 }
