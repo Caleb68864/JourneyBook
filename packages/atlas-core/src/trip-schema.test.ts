@@ -29,4 +29,7 @@ describe("trip schema",()=>{
   expect(bad({route:["A\u0007","B"]})).toThrow("route: name has a control");
   expect(()=>validateTrip({...good,title:"Tab\tand\nnewline ok"})).not.toThrow();
  });
+ it("T71: refuses a control character in a plain-text via label",()=>{
+  expect(()=>validateTrip({...good,legs:[{from:"A",to:"B",via:["Exit\u0007 5"]}]})).toThrow("label has a control");
+ });
 });
