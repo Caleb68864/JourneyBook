@@ -120,4 +120,15 @@ describe("Census lookup", () => {
       throw new Error("https://geocoding.geo.census.gov/private response body");
     })).rejects.toThrow("Could not reach the Census geocoder. Try again later.");
   });
+
+  it("T67: a body that stalls past the timeout is reported as a timeout", async () => {
+    const stalled: FetchLike = async (_url, init) => ({
+      ok: true, status: 200,
+      body: new ReadableStream<Uint8Array>({
+        start(controller) { init?.signal?.addEventListener("abort", () => controller.error(new Error("aborted"))); },
+      }),
+    });
+    await expect(lookupCensusAddress("100 Example Rd, Testville", stalled, 20))
+      .rejects.toThrow("The Census geocoder did not answer within 0.02 seconds.");
+  });
 });

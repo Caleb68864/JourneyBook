@@ -86,4 +86,17 @@ describe("LocationList import", () => {
     await screen.findByText(/array of locations/);
     expect(onImport).not.toHaveBeenCalled();
   });
+
+  it("T30: refuses a file over 5 MB without reading it", async () => {
+    const onImport = vi.fn(async () => 1);
+    const input = renderList(onImport);
+    const file = new File(["x"], "huge.gpx");
+    const text = vi.fn(async () => "x");
+    Object.defineProperty(file, "size", { value: 5 * 1024 * 1024 + 1 });
+    Object.defineProperty(file, "text", { value: text });
+    fireEvent.change(input, { target: { files: [file] } });
+    await screen.findByText("That file is larger than 5 MB, so it was not read.");
+    expect(text).not.toHaveBeenCalled();
+    expect(onImport).not.toHaveBeenCalled();
+  });
 });

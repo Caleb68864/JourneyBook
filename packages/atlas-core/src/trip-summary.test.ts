@@ -93,5 +93,6 @@ describe("trip atlas summary", () => {
     expect(tripDistanceText(805)).toBe("about 0.5 mi (0.8 km)");
     expect(tripDistanceText(500)).toBe("about 0.3 mi (0.5 km)");
     expect(tripDistanceText(2414)).toBe("about 1 mi (2 km)");
+    expect(tripDistanceText(1609.3)).toBe("about 1 mi (2 km)");
   });
 });

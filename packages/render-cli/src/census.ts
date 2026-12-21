@@ -60,6 +60,7 @@ export async function lookupCensusAddress(
 
     const contentLength = response.headers?.get("content-length") ?? null;
     if (contentLength !== null && /^\d+$/.test(contentLength) && Number(contentLength) > MAX_RESPONSE_BYTES) {
+      void response.body?.cancel().catch(() => undefined);
       throw new Error("The Census geocoder sent an answer that is too large to read.");
     }
 
@@ -92,10 +93,8 @@ export async function lookupCensusAddress(
       }
     } catch (error) {
       if (error instanceof Error && error.message === "The Census geocoder sent an answer that is too large to read.") throw error;
+      if (controller.signal.aborted) throw new Error(`The Census geocoder did not answer within ${timeoutMs / 1000} seconds.`);
       throw new Error("The Census geocoder sent an answer this tool does not understand.");
-    }
-    if (new TextEncoder().encode(text).byteLength > MAX_RESPONSE_BYTES) {
-      throw new Error("The Census geocoder sent an answer that is too large to read.");
     }
     let body: unknown;
     try {

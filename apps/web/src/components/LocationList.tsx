@@ -53,6 +53,9 @@ interface LocationListProps {
   onStartDrop?: () => void;
 }
 
+/** Largest import file read into the page; the command line has the same 5 MB cap for track files. */
+const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+
 export function LocationList({
   locations,
   scalePresets,
@@ -101,6 +104,7 @@ export function LocationList({
     setError(null);
     setImporting(true);
     try {
+      if (file.size > MAX_IMPORT_BYTES) throw new Error("That file is larger than 5 MB, so it was not read.");
       const text = await file.text();
       const isTrack = /^(?:\uFEFF\s*)?</.test(text);
       const stopCount = Number(trackStops);
