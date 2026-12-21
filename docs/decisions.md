@@ -1895,3 +1895,12 @@ Each entry follows this shape:
 - Web import: `LocationList` refuses a file over 5 MB before reading it (the CLI already capped track files at 5 MB; the page read any size into memory); T30.
 - Watch: a fetch without a body stream is treated as an answer the tool does not understand.
 - Commit: PR blitz/r11-r12
+
+## 2026-12-21 — Trip files refuse control and text-direction characters
+- Symptom: found by probing `validateTrip` with odd input: a title of `"T\u202e\u0000"` (NUL plus a right-to-left override) was accepted and would be printed on the cover and in the PDF title.
+- Fix: `trip-schema.ts` refuses C0/C1 control characters (tab, newline and carriage return stay allowed) and the bidi override and isolate characters (U+202A-202E, U+2066-2069) in every text field: title, route names, place names, labels, notes, roads. The message names the field. Decided by agent (owner may revisit): zero-width joiners are left alone because they appear in legitimate emoji and Indic text.
+- Evidence: `trip-schema.test.ts` T70 fails on the old code. Also probed and found sound (no change): GPX NaN/hex/overflow coordinates, XML entity expansion, `__proto__` and anchors in YAML, 1e999 coordinates.
+- Surfaces: packages/atlas-core/src/{trip-schema.ts,trip-schema.test.ts}
+- Watch: YAML `\u0000` escapes in a flow or block scalar reach the schema as real NULs, so this check is where they stop.
+- Commit: PR blitz/hardening-2
+
