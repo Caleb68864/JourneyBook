@@ -31,9 +31,10 @@ on:
   workflow_dispatch:
 
 # Only superseded PR runs are cancelled. A run for a push to the default branch gets its own
-# group (the run id), so a quick second merge can never cancel the first merge's verdict.
+# group (the run id), and so does a draft PR's run (its jobs are all skipped), so a skipped draft run can
+# never cancel the real run that `ready_for_review` starts. A quick second merge can never cancel the first merge's verdict.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.draft == false && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
