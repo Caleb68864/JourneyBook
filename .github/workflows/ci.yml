@@ -25,7 +25,9 @@ name: CI
 on:
   push:
     branches: [master]
+  # Draft PRs do not run CI (no failure emails for work in progress); marking a PR ready starts it.
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 # Only superseded PR runs are cancelled. A run for a push to the default branch gets its own
@@ -48,6 +50,7 @@ jobs:
   # credential or a debug environment.
   repo-hygiene:
     name: Repo hygiene
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -60,6 +63,7 @@ jobs:
 
   ts:
     name: TypeScript (build, typecheck, test)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -112,6 +116,7 @@ jobs:
 
   dotnet-unit:
     name: .NET (build + unit tests, no Docker)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -163,6 +168,7 @@ jobs:
 
   dotnet-integration:
     name: .NET integration (Testcontainers PostGIS)
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
