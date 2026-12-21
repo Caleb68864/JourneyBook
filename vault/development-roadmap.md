@@ -1501,3 +1501,7 @@ Runs since 2026-11-02 (`CI`): 3 failures, 1 cancelled.
 - (c) 1 cancelled PR run (superseded push), harmless. Workflow fix (PR `ci/concurrency-2026-12-14`): `concurrency` now cancels only superseded pull-request runs; a push to the default branch gets its own group (run id) and is never cancelled. 
 - (d) 11-09 `wip:` push run failed with no jobs started (platform blip, see ROADMAP.md at the Projects root).
 - Owner: enable branch protection "Require branches to be up to date before merging" on `master`; this is the one repo where it already bit.
+
+## 2026-12-21: CI skips draft PRs
+
+- Decided by agent (owner may revisit, owner request 11:28): `.github/workflows/ci.yml` now triggers on `pull_request` types opened, synchronize, reopened, ready_for_review, and every job is skipped while the PR is a draft. Pushes to master run as before. Working pattern: draft PR, push freely, run the suite locally, `gh pr ready`, merge on green. The `concurrency` block already cancelled only superseded PR runs.
