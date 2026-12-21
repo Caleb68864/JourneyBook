@@ -46,8 +46,8 @@ Independent review of PRs #26 and #27. Each item below was reproduced against bu
 - [x] **R8 (low): `simplifyToCount` ignores the antimeridian** (`track-stops.ts`). Fix: wrap dlng to [-180,180].
 - [ ] **R9 (low, unverified): challenge prompts are cut to one line** (`challenge-pages.tsx` maxLines 1 at 7pt); an 80-character label hides the options. Fix: truncate the label in `challenge.ts` or allow two lines.
 - [ ] **R10 (low): `--track-stops` is silently ignored for waypoint-only files** (`pickStops`); 300 waypoints fail later at the 200-page limit with no reason. Fix: warn, or reject over 50 waypoints with a clear message.
-- [ ] **R11 (low, unverified): the Census lookup has no response-size cap and follows redirects** (`census.ts`). Fix: `redirect: "error"`, cap the body.
-- [ ] **R12 (low): `tripDistanceText` prints "about 1 mi (1 km)" for 0 m and anything under ~1.3 mi** (`Math.max(1, ...)`). Level 3 challenge answers include zone and letters while the prompt asks for "the four numbers". `stopsToCsv` does not neutralise a leading `=`, `+`, `-`, `@`.
+- [x] **R11 (low, unverified): the Census lookup has no response-size cap and follows redirects** (`census.ts`). Fix: `redirect: "error"`, cap the body.
+- [x] **R12 (low): `tripDistanceText` prints "about 1 mi (1 km)" for 0 m and anything under ~1.3 mi** (`Math.max(1, ...)`). Level 3 challenge answers include zone and letters while the prompt asks for "the four numbers". `stopsToCsv` does not neutralise a leading `=`, `+`, `-`, `@`.
 - [x] ~~GPX malformed-coordinate handling~~ already satisfied: parser test T09 and the web import path surface the error (web suite 260 passing).
 
 Baseline 2026-12-14: TS 273 + 124 + 141 + 260 + 248 + 49 = 1,095 passing.

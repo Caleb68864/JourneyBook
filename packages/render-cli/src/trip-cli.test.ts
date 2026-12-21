@@ -63,7 +63,7 @@ describe("trip CLI", () => {
   });
   it("T08: looks up only addresses and preserves the source bytes", async () => {
     const dir = temp(); const file = join(dir, "without-coords.yaml"); const source = readFileSync(ownerShape, "utf8").replace("    lat: 41.2000\n    lon: -98.2000\n", ""); writeFileSync(file, source); const before = readFileSync(file);
-    const fetch = vi.fn(async (_url: string, _init?: { signal?: AbortSignal }) => ({ ok: true, status: 200, json: async () => ({ result: { addressMatches: [{ matchedAddress: "100 Example Rd, Testville", coordinates: { x: -98.2, y: 41.2 } }] } }) }));
+    const fetch = vi.fn(async (_url: string, _init?: { signal?: AbortSignal }) => ({ ok: true, status: 200, headers: { get: () => null }, body: new Response(JSON.stringify({ result: { addressMatches: [{ matchedAddress: "100 Example Rd, Testville", coordinates: { x: -98.2, y: 41.2 } }] } })).body }));
     capture(); expect(await runTripLookup([file, "--census"], fetch)).toBe(0); const output = capturedOut.join("");
     expect(output).toContain("Asking the US Census geocoder about 1 address(es). Nothing in the trip file will change."); expect(output).toContain("1 match(es)"); expect(output).toContain("lat: 41.200000  lon: -98.200000"); expect(output.match(/town names are not matched/g)).toHaveLength(3);
     expect(fetch).toHaveBeenCalledTimes(1);
