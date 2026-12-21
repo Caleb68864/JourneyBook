@@ -36,6 +36,7 @@ const wrap = (e: string[]) => { const message=e.join("; "); return new Error(`Tr
 const scaleIds = SCALE_PRESETS.map(p => p.id);
 function unknowns(o: Record<string, unknown>, allowed: string[], where: string, e: string[]): void { for (const k of Object.keys(o)) if (!allowed.includes(k)) e.push(`${where}: unknown key "${k}"`); }
 /** Control characters and text-direction overrides: never valid in a name, title or note, and they print as garbage or reorder the text around them. */
+// eslint-disable-next-line no-control-regex -- the point of this pattern is to match control characters
 const UNSAFE_TEXT = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/;
 const UNSAFE_MESSAGE = "has a control or text-direction character, which is not allowed";
 function getText(v: unknown, w: string, k: string, e: string[], fallback = "", number = false): string { if (v === undefined) return fallback; if (number && (typeof v === "number" || typeof v === "string")) { const text = String(v); if (UNSAFE_TEXT.test(text)) e.push(`${w}: ${k} ${UNSAFE_MESSAGE}`); return text; } if (typeof v !== "string") { e.push(`${w}: ${k} must be text`); return fallback; } if (UNSAFE_TEXT.test(v)) e.push(`${w}: ${k} ${UNSAFE_MESSAGE}`); return v; }

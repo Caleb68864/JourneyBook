@@ -1902,5 +1902,5 @@ Each entry follows this shape:
 - Evidence: `trip-schema.test.ts` T70 fails on the old code. Also probed and found sound (no change): GPX NaN/hex/overflow coordinates, XML entity expansion, `__proto__` and anchors in YAML, 1e999 coordinates.
 - Surfaces: packages/atlas-core/src/{trip-schema.ts,trip-schema.test.ts}
 - Watch: YAML `\u0000` escapes in a flow or block scalar reach the schema as real NULs, so this check is where they stop.
+- Lint: the pattern carries an `eslint-disable-next-line no-control-regex` because matching control characters is its purpose. Via labels are not yet covered.
 - Commit: PR blitz/hardening-2
-
