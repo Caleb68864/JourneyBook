@@ -22,4 +22,11 @@ describe("trip schema",()=>{
  it("T12: reports JSON and YAML parser errors",()=>{expect(()=>parseTripText("{","x.json")).toThrow(/^That trip file is not valid JSON: /);let yaml="";try{parseTripText("a: [","x.yaml");}catch(e){yaml=(e as Error).message;}expect(yaml).toMatch(/^Trip YAML line \d+:/);});
  it("T13: rejects numeric title page text fields",()=>{for(const field of ["explorer","date"]){let message="";try{validateTrip({...good,[field]:7});}catch(error){message=(error as Error).message;}expect(message).toBe(`Trip file failed (1 problem(s)): trip: ${field} must be text.`);}});
  it("rejects a via mapping without its required label",()=>{expect(()=>validateTrip({...good,legs:[{from:"A",to:"B",via:[{lat:1,lon:2}]}]})).toThrow('Trip file failed (1 problem(s)): leg 1, via 1: label must be text.');});
+ it("T70: refuses control and text-direction characters in titles, route names and notes",()=>{
+  const bad=(patch:object)=>()=>validateTrip({...good,...patch});
+  expect(bad({title:"T\u0000x"})).toThrow("title has a control or text-direction character");
+  expect(bad({title:"Trip \u202eevil"})).toThrow("text-direction");
+  expect(bad({route:["A\u0007","B"]})).toThrow("route: name has a control");
+  expect(()=>validateTrip({...good,title:"Tab\tand\nnewline ok"})).not.toThrow();
+ });
 });

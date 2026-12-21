@@ -1505,3 +1505,4 @@ Runs since 2026-11-02 (`CI`): 3 failures, 1 cancelled.
 ## 2026-12-21: CI skips draft PRs
 
 - Decided by agent (owner may revisit, owner request 11:28): `.github/workflows/ci.yml` now triggers on `pull_request` types opened, synchronize, reopened, ready_for_review, and every job is skipped while the PR is a draft. Pushes to master run as before. Working pattern: draft PR, push freely, run the suite locally, `gh pr ready`, merge on green. The `concurrency` block already cancelled only superseded PR runs.
+- Decided by agent (owner may revisit, 11:46): draft PR runs get their own concurrency group (`github.event.pull_request.draft == false && github.ref || github.run_id`), so a skipped draft run cannot cancel the real `ready_for_review` run, which had left PR #32 "ready" with every job skipped. Confirm `gh pr checks` shows real jobs passing before a merge.
