@@ -1491,3 +1491,12 @@ Add templates, branding, preview editing, print calibration, shareable saved pro
 After the printing version is excellent, explore an Android app that reuses the generated atlas model. Prioritize an atlas-page interface that mimics the rendered PDFs, then add a conventional mobile map mode with current location, route context, and page-grid overlay.
 
 See also: [[MVP Plan]], [[Staged Build Roadmap]], [[Branding Theme]], [[Recommended Architecture]], [[Offline Map Storage]], [[Kid-Friendly Exercises]], [[Android Atlas App]]
+
+
+## CI failure audit 2026-12-14
+
+Runs since 2026-11-02 (`CI`): 3 failures, 1 cancelled.
+- (e) MERGE SKEW: master failed on 12-07 after merging #26 ("FAIL: the EF model has changed since the last migration", `harness/checks/migrations-current.sh`, then 125 API tests died on `PendingModelChangesWarning`). Two PRs both changed the EF model/migrations; each was green alone, red together. Same failure on PR `luna/2026-12-07-trip` until rebased.
+- (c) 1 cancelled PR run (superseded push), harmless. Workflow fix (PR `ci/concurrency-2026-12-14`): `concurrency` now cancels only superseded pull-request runs; a push to the default branch gets its own group (run id) and is never cancelled. 
+- (d) 11-09 `wip:` push run failed with no jobs started (platform blip, see ROADMAP.md at the Projects root).
+- Owner: enable branch protection "Require branches to be up to date before merging" on `master`; this is the one repo where it already bit.
