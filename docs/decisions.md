@@ -1884,3 +1884,14 @@ Each entry follows this shape:
 - Review fixes (independent reviewer): the "requested N stops" warning fires only when a stop count was actually given (CLI no longer passes its default 10) and the web import now shows it; quoted YAML keys are unquoted once; KML Point coordinates accept `1, 2`; descriptions are cut by code point; T40 and T55 now fail without their fixes. The spec 01-04 change to `tripDistanceText` was backed out (R12 is redone with spec 05).
 - Watch: the multi-track join keeps the first track's name; the document root counts toward the 100-element depth cap.
 - Commit: PR blitz/r1-r8
+
+## 2026-12-21 — Census lookup is bounded; short trip distances read sensibly (R11, R12)
+- Symptom: the Census address lookup followed redirects, read an unbounded body and put the transport error text in its message; `tripDistanceText` printed "about 1 mi (1 km)" for 0 m and "1 mi (2 km)" for 500 m.
+- Fix: `census.ts` fetches with `redirect: "error"`, refuses a body over 1 MiB (content-length first, then a capped read), and gives fixed messages with no URL or body. `tripDistanceText` says "less than 1 mile" under 0.1 mi, shows one decimal for both units under a mile, and otherwise rounds each unit from the same metres. The trip-cli T08 mock now has a real response shape (headers and a body stream), which the old `json()`-only mock did not.
+- Decided by agent (owner may revisit): `stopsToCsv` is NOT changed to prefix `=`, `+`, `-`, `@` in names. The CSV is read by the app, not opened in a spreadsheet, and a prefix would put a stray quote on printed pages and break names like "-5 Creek". Level 3 challenge answers including zone letters is left as a question.
+- Evidence: census T60-T61 (redirect option, oversize refused), trip-summary T62-T63; trip-cli T08 passes with the real-shaped mock.
+- Surfaces: apps/web/src/components/LocationList.tsx, packages/atlas-core/src/track-stops.ts, packages/render-cli/src/{census.ts,census.test.ts,trip-cli.test.ts}, packages/atlas-core/src/{trip-summary.ts,trip-summary.test.ts}
+- R10: `pickStops` refuses a waypoint-only file over 200 waypoints (an atlas holds at most 200 pages) with a clear message instead of failing later with no reason; T43. Decided by agent (owner may revisit): 200, not the 50 the roadmap floated, so working 51-200 waypoint files are unaffected. R9 was not reproduced (prompts use `L#` labels and print in full).
+- Web import: `LocationList` refuses a file over 5 MB before reading it (the CLI already capped track files at 5 MB; the page read any size into memory); T30.
+- Watch: a fetch without a body stream is treated as an answer the tool does not understand.
+- Commit: PR blitz/r11-r12

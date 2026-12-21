@@ -8,14 +8,20 @@ export interface CensusMatch {
 /** Minimal injected fetch contract, kept independent of a global network client. */
 export type FetchLike = (
   url: string,
-  init?: { signal?: AbortSignal },
-) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
+  init?: { signal?: AbortSignal; redirect?: "error" },
+) => Promise<{
+  ok: boolean;
+  status: number;
+  headers?: { get(name: string): string | null };
+  body?: ReadableStream<Uint8Array> | null;
+}>;
 
 /** Backwards-compatible name used by the trip CLI while its spec is in progress. */
 export type CensusFetch = FetchLike;
 
 /** The Census Bureau endpoint used for opt-in address lookups. */
 export const CENSUS_GEOCODER_URL = "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress";
+const MAX_RESPONSE_BYTES = 1024 * 1024;
 
 /** Builds the Census geocoder URL for one trimmed or untrimmed address. */
 export function censusLookupUrl(address: string): string {
@@ -43,18 +49,56 @@ export async function lookupCensusAddress(
   try {
     let response: Awaited<ReturnType<FetchLike>>;
     try {
-      response = await fetch(censusLookupUrl(trimmed), { signal: controller.signal });
-    } catch (error) {
+      response = await fetch(censusLookupUrl(trimmed), { signal: controller.signal, redirect: "error" });
+    } catch {
       if (controller.signal.aborted) {
         throw new Error(`The Census geocoder did not answer within ${timeoutMs / 1000} seconds.`);
       }
-      throw new Error(`Could not reach the Census geocoder: ${error instanceof Error ? error.message : String(error)}`);
+      throw new Error("Could not reach the Census geocoder. Try again later.");
     }
     if (!response.ok) throw new Error(`The Census geocoder answered ${response.status}; try again later.`);
 
+    const contentLength = response.headers?.get("content-length") ?? null;
+    if (contentLength !== null && /^\d+$/.test(contentLength) && Number(contentLength) > MAX_RESPONSE_BYTES) {
+      void response.body?.cancel().catch(() => undefined);
+      throw new Error("The Census geocoder sent an answer that is too large to read.");
+    }
+
+    let text: string;
+    try {
+      if (response.body) {
+        const reader = response.body.getReader();
+        const chunks: Uint8Array[] = [];
+        let byteCount = 0;
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            byteCount += value.byteLength;
+            if (byteCount > MAX_RESPONSE_BYTES) {
+              void reader.cancel().catch(() => undefined);
+              throw new Error("The Census geocoder sent an answer that is too large to read.");
+            }
+            chunks.push(value);
+          }
+        } finally {
+          reader.releaseLock();
+        }
+        const bytes = new Uint8Array(byteCount);
+        let offset = 0;
+        for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+        text = new TextDecoder().decode(bytes);
+      } else {
+        throw new Error("missing response body");
+      }
+    } catch (error) {
+      if (error instanceof Error && error.message === "The Census geocoder sent an answer that is too large to read.") throw error;
+      if (controller.signal.aborted) throw new Error(`The Census geocoder did not answer within ${timeoutMs / 1000} seconds.`);
+      throw new Error("The Census geocoder sent an answer this tool does not understand.");
+    }
     let body: unknown;
     try {
-      body = await response.json();
+      body = JSON.parse(text) as unknown;
     } catch {
       throw new Error("The Census geocoder sent an answer this tool does not understand.");
     }

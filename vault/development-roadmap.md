@@ -44,10 +44,11 @@ Independent review of PRs #26 and #27. Each item below was reproduced against bu
 - [x] **R6 (low/med): trip YAML scalars are stricter than YAML 1.2 core.** `+40.5`, `.5`, `1.` read as strings ("lat must be a number" misleads); `\uXXXX` escapes are not decoded; quoted keys rejected; CR-only line endings mis-parse. Fix each in `trip-yaml.ts`.
 - [x] **R7 (low): lone surrogates reach names and CSV** (`cleanName` slices at 80 UTF-16 units; `&#xD800;` decodes). Fix: slice by code point, reject surrogate code points.
 - [x] **R8 (low): `simplifyToCount` ignores the antimeridian** (`track-stops.ts`). Fix: wrap dlng to [-180,180].
-- [ ] **R9 (low, unverified): challenge prompts are cut to one line** (`challenge-pages.tsx` maxLines 1 at 7pt); an 80-character label hides the options. Fix: truncate the label in `challenge.ts` or allow two lines.
-- [ ] **R10 (low): `--track-stops` is silently ignored for waypoint-only files** (`pickStops`); 300 waypoints fail later at the 200-page limit with no reason. Fix: warn, or reject over 50 waypoints with a clear message.
-- [ ] **R11 (low, unverified): the Census lookup has no response-size cap and follows redirects** (`census.ts`). Fix: `redirect: "error"`, cap the body.
-- [ ] **R12 (low): `tripDistanceText` prints "about 1 mi (1 km)" for 0 m and anything under ~1.3 mi** (`Math.max(1, ...)`). Level 3 challenge answers include zone and letters while the prompt asks for "the four numbers". `stopsToCsv` does not neutralise a leading `=`, `+`, `-`, `@`.
+- [x] **R9 NOT REPRODUCED (low, unverified): challenge prompts are cut to one line** (`challenge-pages.tsx` maxLines 1 at 7pt); an 80-character label hides the options. Fix: truncate the label in `challenge.ts` or allow two lines.
+- [x] **R10 (low): `--track-stops` is silently ignored for waypoint-only files** (`pickStops`); 300 waypoints fail later at the 200-page limit with no reason. Fix: warn, or reject over 50 waypoints with a clear message.
+  - 2026-12-21: R9 not reproduced. Challenge prompts are built from the `L#` labels only, never a user label, and `challenge-pages.test.ts` T01 shows the longest prompt (level 2/3 direction) is printed in full by the real renderer. No change. R10 done: a waypoint-only file with more than 200 waypoints (MAX_ATLAS_PAGES) is refused up front with a clear message. Decided by agent (owner may revisit): the limit is 200, not 50, so 51-200 waypoint files that work today keep working.
+- [x] **R11 (low, unverified): the Census lookup has no response-size cap and follows redirects** (`census.ts`). Fix: `redirect: "error"`, cap the body.
+- [x] **R12 (low): `tripDistanceText` prints "about 1 mi (1 km)" for 0 m and anything under ~1.3 mi** (`Math.max(1, ...)`). Level 3 challenge answers include zone and letters while the prompt asks for "the four numbers". `stopsToCsv` does not neutralise a leading `=`, `+`, `-`, `@`.
 - [x] ~~GPX malformed-coordinate handling~~ already satisfied: parser test T09 and the web import path surface the error (web suite 260 passing).
 
 Baseline 2026-12-14: TS 273 + 124 + 141 + 260 + 248 + 49 = 1,095 passing.

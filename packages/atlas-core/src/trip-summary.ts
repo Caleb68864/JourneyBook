@@ -13,8 +13,12 @@ export interface TripPageEstimate {
 /** Formats a straight-line trip distance for the leg table. */
 export function tripDistanceText(meters: number): string {
   if (!Number.isFinite(meters) || meters < 0) throw new Error("Distance must be zero or more.");
-  const miles = Math.max(1, Math.round(meters / 1609.344));
-  const kilometers = Math.max(1, Math.round(meters / 1000));
+  // Under 0.1 mile the figure would round to nothing; under a mile whole numbers are too coarse,
+  // so one decimal is printed. Both units are computed from the same metres value.
+  if (meters < 160.9344) return "less than 1 mile";
+  if (Math.round(meters / 160.9344) < 10) return `about ${(meters / 1609.344).toFixed(1)} mi (${(meters / 1000).toFixed(1)} km)`;
+  const miles = Math.round(meters / 1609.344);
+  const kilometers = Math.round(meters / 1000);
   return `about ${miles} mi (${kilometers} km)`;
 }
 

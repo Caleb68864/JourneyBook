@@ -5,7 +5,14 @@ import { censusLookupUrl, formatCensusMatches, lookupCensusAddress, type FetchLi
 
 const expectedUrl = "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress?address=100+Example+Rd%2C+Testville&benchmark=Public_AR_Current&format=json";
 const reply = (addressMatches: unknown) => ({ result: { addressMatches } });
-const response = (body: unknown, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
+const response = (body: unknown, status = 200, contentLength: string | null = null) => {
+  const bytes = new TextEncoder().encode(JSON.stringify(body));
+  return {
+    ok: status >= 200 && status < 300, status,
+    headers: { get: (name: string) => name.toLowerCase() === "content-length" ? contentLength : null },
+    body: new ReadableStream<Uint8Array>({ start(controller) { controller.enqueue(bytes); controller.close(); } }),
+  };
+};
 
 describe("Census lookup", () => {
   it("T01: builds the exact lookup URL", () => {
@@ -34,7 +41,7 @@ describe("Census lookup", () => {
     await expect(lookupCensusAddress("100 Example Rd, Testville", async () => response({}, 500)))
       .rejects.toThrow("The Census geocoder answered 500; try again later.");
     await expect(lookupCensusAddress("100 Example Rd, Testville", async () => { throw new Error("offline"); }))
-      .rejects.toThrow("Could not reach the Census geocoder: offline");
+      .rejects.toThrow("Could not reach the Census geocoder. Try again later.");
   });
 
   it("T05: aborts a pending fetch at the timeout", async () => {
@@ -81,5 +88,47 @@ describe("Census lookup", () => {
     const occurrences = source.match(/\bfetch\s*\(/g) ?? [];
     expect(occurrences).toHaveLength(1);
     expect(source).toMatch(/export async function lookupCensusAddress\([\s\S]*?\bfetch\(censusLookupUrl\(trimmed\)/);
+  });
+
+  it("T60: refuses redirects at the fetch boundary", async () => {
+    const fake = vi.fn<FetchLike>().mockResolvedValue(response(reply([])));
+    await lookupCensusAddress("100 Example Rd, Testville", fake);
+    expect(fake.mock.calls[0]?.[1]?.redirect).toBe("error");
+  });
+
+  it("T61: refuses an advertised oversized body without exposing its URL", async () => {
+    const fake = vi.fn<FetchLike>().mockResolvedValue(response(reply([]), 200, String(2 * 1024 * 1024)));
+    await expect(lookupCensusAddress("100 Example Rd, Testville", fake))
+      .rejects.toThrow("The Census geocoder sent an answer that is too large to read.");
+    try { await lookupCensusAddress("100 Example Rd, Testville", fake); } catch (error) {
+      expect(String(error)).not.toContain("geocoding.geo.census.gov");
+      expect(String(error)).not.toContain("/geocoder/locations");
+    }
+  });
+
+  it("T66: caps streamed bodies without a content-length header", async () => {
+    const fake: FetchLike = async () => ({
+      ok: true, status: 200,
+      body: new ReadableStream<Uint8Array>({ start(controller) { controller.enqueue(new Uint8Array(1024 * 1024 + 1)); controller.close(); } }),
+    });
+    await expect(lookupCensusAddress("100 Example Rd, Testville", fake))
+      .rejects.toThrow("The Census geocoder sent an answer that is too large to read.");
+  });
+
+  it("T65: sanitizes fetch errors that contain request details", async () => {
+    await expect(lookupCensusAddress("100 Example Rd, Testville", async () => {
+      throw new Error("https://geocoding.geo.census.gov/private response body");
+    })).rejects.toThrow("Could not reach the Census geocoder. Try again later.");
+  });
+
+  it("T67: a body that stalls past the timeout is reported as a timeout", async () => {
+    const stalled: FetchLike = async (_url, init) => ({
+      ok: true, status: 200,
+      body: new ReadableStream<Uint8Array>({
+        start(controller) { init?.signal?.addEventListener("abort", () => controller.error(new Error("aborted"))); },
+      }),
+    });
+    await expect(lookupCensusAddress("100 Example Rd, Testville", stalled, 20))
+      .rejects.toThrow("The Census geocoder did not answer within 0.02 seconds.");
   });
 });

@@ -134,8 +134,10 @@ public sealed class MapPackageJobs(
 
     private void Finish(MapPackageJobStatus status)
     {
-        _jobs[status.Id] = status;
+        // Timestamp first: a reader that can see the finished status can always see when it finished,
+        // so the retention window is measured from the moment the job became visible as done.
         _finishedAt[status.Id] = DateTimeOffset.UtcNow;
+        _jobs[status.Id] = status;
     }
 
     /// <summary>Ask the worker for a package and track it to registration. Worker refusals throw.</summary>

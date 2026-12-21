@@ -85,4 +85,10 @@ describe("track stops", () => {
     expect(pickStops(waypoints, 2)).toHaveLength(3);
     expect(waypoints.warnings).toEqual(["Requested 2 stops, but all 3 waypoints are kept."]);
   });
+  it("T43: refuses a waypoint file with more waypoints than an atlas can hold", () => {
+    const many = (n: number): ParsedTrack => ({ format: "kml", kind: "waypoints", name: "Stops", line: [], warnings: [],
+      waypoints: Array.from({ length: n }, (_, i) => ({ name: `W${i}`, lng: i / 1000, lat: 0, desc: "" })) });
+    expect(pickStops(many(200))).toHaveLength(200);
+    expect(() => pickStops(many(201))).toThrow("This file has 201 waypoints, but an atlas holds at most 200 pages.");
+  });
 });

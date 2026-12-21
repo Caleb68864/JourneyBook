@@ -1,4 +1,4 @@
-import type { LngLat } from "./model.js";
+import { MAX_ATLAS_PAGES, type LngLat } from "./model.js";
 import type { ParsedTrack, TrackPoint } from "./track-parse.js";
 
 /** Default number of locations selected from a track. */
@@ -55,6 +55,9 @@ export function pickStops(track: ParsedTrack, requestedCount?: number): TrackSto
   const count = requestedCount ?? DEFAULT_TRACK_STOPS;
   if (!Number.isInteger(count) || count < MIN_TRACK_STOPS || count > MAX_TRACK_STOPS) throw new Error("Stops must be a whole number from 2 to 50.");
   if (track.kind === "waypoints") {
+    if (track.waypoints.length > MAX_ATLAS_PAGES) {
+      throw new Error(`This file has ${track.waypoints.length} waypoints, but an atlas holds at most ${MAX_ATLAS_PAGES} pages. Remove waypoints and import again.`);
+    }
     if (requestedCount !== undefined && count < track.waypoints.length) {
       track.warnings.push(`Requested ${count} stops, but all ${track.waypoints.length} waypoints are kept.`);
     }

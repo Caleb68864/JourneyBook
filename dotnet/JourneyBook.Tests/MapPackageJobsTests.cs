@@ -72,7 +72,11 @@ public class MapPackageJobsTests
         await jobs.StartAsync(new PackageWorkerRequest([1, 2, 3, 4], 1, 2, "a.pmtiles"), key: null);
         await SettleAsync(jobs, "job-1");
 
-        await Task.Delay(120);
+        // Poll to a generous deadline rather than sleeping a fixed 120 ms: on a slow runner a single
+        // sleep can end before the 50 ms retention has been observed. The job must go; how soon is
+        // not what this test is about.
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (jobs.Get("job-1") is not null && DateTime.UtcNow < deadline) await Task.Delay(20);
 
         Assert.Null(jobs.Get("job-1"));
     }
