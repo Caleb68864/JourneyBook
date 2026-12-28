@@ -126,4 +126,42 @@ public class ChallengeWireTests
         Location = new NetTopologySuite.Geometries.Point(-96.7 + number * .01, 40.8) { SRID = 4326 },
         LocationNumber = number,
     };
+
+    [Fact]
+    public async Task T11_levels_and_spacing_reach_the_worker_only_with_the_challenge()
+    {
+        var request = Request(true) with { ChallengeLevels = [1, 2, 3], ChallengeSpacing = 2 };
+        foreach (var challenge in new[] { true, false })
+        {
+            var handler = new CaptureHandler();
+            using var http = new HttpClient(handler) { BaseAddress = new Uri("http://render-worker:8090") };
+            var client = new HttpRenderWorkerClient(http, new RenderWorkerPollOptions(TimeSpan.FromMilliseconds(1)));
+            await client.RenderAsync(request with { Challenge = challenge });
+            using var json = JsonDocument.Parse(handler.Body!);
+            var root = json.RootElement;
+            Assert.Equal(challenge, root.TryGetProperty("challengeLevels", out var levels));
+            Assert.Equal(challenge, root.TryGetProperty("challengeSpacing", out var spacing));
+            if (challenge)
+            {
+                Assert.Equal([1, 2, 3], levels.EnumerateArray().Select(v => v.GetInt32()).ToArray());
+                Assert.Equal(2, spacing.GetInt32());
+            }
+        }
+    }
+
+    [Fact]
+    public void T12_levels_and_spacing_are_checked_before_a_render_is_accepted()
+    {
+        var project = new Project { Name = "Prairie Atlas" };
+        project.Locations.Add(Location("One", 1));
+        project.Locations.Add(Location("Two", 2));
+        string? Check(RenderProjectRequest r) => RenderService.ChallengeError(r, project);
+        Assert.Null(Check(new(Tier: 3, Challenge: true, ChallengeLevels: [1, 2, 3], ChallengeSpacing: 3)));
+        Assert.Contains("need the Explorer Challenge", Check(new(Tier: 3, ChallengeLevels: [1, 2])));
+        Assert.Contains("need the Explorer Challenge", Check(new(Tier: 3, ChallengeSpacing: 2)));
+        Assert.Contains("spacing", Check(new(Tier: 3, Challenge: true, ChallengeSpacing: 4)));
+        Assert.Contains("easiest to hardest", Check(new(Tier: 3, Challenge: true, ChallengeLevels: [3, 1])));
+        Assert.Contains("at most three", Check(new(Tier: 3, Challenge: true, ChallengeLevels: [1, 1, 2, 3])));
+        Assert.Contains("tier 3 or higher", Check(new(Tier: 2, Challenge: true, ChallengeLevels: [1, 3])));
+    }
 }

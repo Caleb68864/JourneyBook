@@ -173,4 +173,19 @@ describe("Explorer Challenge pages", () => {
     expect(textOf(lastKey)).toContain("3. about 3.5 km");
     expect(textOf(firstKey)).not.toContain("From L9 to L10");
   });
+
+  it("T20: with several levels the key names each leg's level and explains the grid only when a leg needs it", async () => {
+    const mixed = { level: 3 as const, pages: buildChallenges(contract, { level: 3, levels: [1, 3], usngSquare: () => "14T PL 9520" }) };
+    const pages = measurePdfPages(await renderAtlasPdfToBuffer({ contract, tableOfContents: false, panels, challenge: mixed }));
+    const key = textOf(pages.at(-1)!);
+    expect(key).toContain("From L1 to L2 (level 1)");
+    expect(key).toContain("From L2 to L3 (level 3)");
+    expect(key).toContain("A grid square is named");
+    const easy = { level: 3 as const, pages: buildChallenges(contract, { level: 3, levels: [1, 2], usngSquare: () => "x" }) };
+    const easyKey = textOf(measurePdfPages(await renderAtlasPdfToBuffer({ contract, tableOfContents: false, panels, challenge: easy })).at(-1)!);
+    expect(easyKey).toContain("From L1 to L2 (level 1)");
+    expect(easyKey).not.toContain("A grid square is named");
+    // One level throughout reads as before: no level labels.
+    expect(textOf(measurePdfPages(await renderAtlasPdfToBuffer({ contract, tableOfContents: false, panels, challenge: challenge(2) })).at(-1)!)).not.toContain("(level");
+  });
 });

@@ -199,4 +199,16 @@ describe("routePath", () => {
     expect(toRenderRequestBody({ ...DEFAULT_RENDER_OPTIONS, route: true, routePath: path.slice(0, 1) })).not.toHaveProperty("routePath");
     expect(toRenderRequestBody({ ...DEFAULT_RENDER_OPTIONS, route: true, routePath: path })).toMatchObject({ routePath: path });
   });
+
+  it("T20: the challenge ramp and reach travel only with the challenge, as levels up to the tier", () => {
+    const on = { ...DEFAULT_RENDER_OPTIONS, challenge: true, challengeRamp: true, challengeSpacing: 2 };
+    expect(toRenderRequestBody({ ...on, tier: 3 })).toMatchObject({ challengeLevels: [1, 2, 3], challengeSpacing: 2 });
+    expect(toRenderRequestBody({ ...on, tier: 2 })).toMatchObject({ challengeLevels: [1, 2] });
+    const tier1 = toRenderRequestBody({ ...on, tier: 1 });
+    expect(tier1).not.toHaveProperty("challengeLevels");
+    expect(tier1).toMatchObject({ challengeSpacing: 2 });
+    expect(toRenderRequestBody({ ...on, tier: 3, challenge: false })).not.toHaveProperty("challengeLevels");
+    expect(toRenderRequestBody({ ...on, tier: 4 })).not.toHaveProperty("challengeSpacing");
+    expect(toRenderRequestBody({ ...on, tier: 3, challengeRamp: false, challengeSpacing: 1 })).not.toHaveProperty("challengeSpacing");
+  });
 });

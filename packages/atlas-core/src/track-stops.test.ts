@@ -92,3 +92,39 @@ describe("track stops", () => {
     expect(() => pickStops(many(201))).toThrow("This file has 201 waypoints, but an atlas holds at most 200 pages.");
   });
 });
+
+describe("waypoints alongside a track", () => {
+  const withWaypoints = (...w: Array<[string, number, number]>): ParsedTrack => ({
+    ...track(line), waypoints: w.map(([name, lng, lat]) => ({ name, lng, lat, desc: `${name} note` })),
+  });
+  it("T80: the waypoints are the stops, in the order the track passes them", () => {
+    // Listed east to west, but the track runs west to east.
+    const stops = pickStops(withWaypoints(["Creek", -96.661, 40.8], ["Trailhead", -96.699, 40.8], ["Overlook", -96.68, 40.811]));
+    expect(stops.map((s) => s.name)).toEqual(["Trailhead", "Overlook", "Creek"]);
+    expect(stops.map((s) => s.notes)).toEqual(["Trailhead note", "Overlook note", "Creek note"]);
+    expect(stops.map((s) => s.sourceIndex)).toEqual([1, 2, 0]);
+  });
+  it("T81: the track stays the route line, and ignoreWaypoints samples the track instead", () => {
+    const t = withWaypoints(["A", -96.7, 40.8], ["B", -96.66, 40.8]);
+    expect(trackPath(t)).toHaveLength(5);
+    expect(pickStops(t, 3, { ignoreWaypoints: true }).map((s) => s.name)).toEqual(["Ridge Walk 1", "Ridge Walk 2", "Ridge Walk 3"]);
+  });
+  it("T82: one waypoint is not a stop list: the track is sampled", () => {
+    expect(pickStops(withWaypoints(["Only", -96.7, 40.8]), 2).map((s) => s.name)).toEqual(["Ridge Walk 1", "Ridge Walk 2"]);
+  });
+  it("T83: an explicit stop count below the waypoint count is noted, and over 200 refused", () => {
+    const t = withWaypoints(["A", -96.7, 40.8], ["B", -96.69, 40.8], ["C", -96.66, 40.8]);
+    expect(pickStops(t, 2)).toHaveLength(3);
+    expect(t.warnings).toEqual(["Requested 2 stops, but all 3 waypoints are kept."]);
+    const many = withWaypoints(...Array.from({ length: 201 }, (_, i): [string, number, number] => [`W${i}`, -96.7, 40.8]));
+    expect(() => pickStops(many)).toThrow(/at most 200 pages/);
+  });
+  it("T84: parsing keeps good waypoints, drops bad ones with a note, and never errors on them", () => {
+    const text = '<gpx><trk><trkseg><trkpt lat="40.80" lon="-96.70"/><trkpt lat="40.81" lon="-96.68"/></trkseg></trk>'
+      + '<wpt lat="40.80" lon="-96.70"><name>A</name></wpt><wpt lat="x" lon="1"><name>Bad</name></wpt><wpt lat="95" lon="1"><name>High</name></wpt>'
+      + '<wpt lat="0" lon="0"><name>Null Island</name></wpt></gpx>';
+    const parsed = parseTrackFile(text);
+    expect(parsed.waypoints.map((w) => w.name)).toEqual(["A", "Null Island"]);
+    expect(parsed.warnings).toEqual(["Skipped 2 waypoint(s) without a usable latitude and longitude."]);
+  });
+});

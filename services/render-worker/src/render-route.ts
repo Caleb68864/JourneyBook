@@ -159,6 +159,8 @@ const renderBodySchema = {
     worksheet: { type: "boolean" },
     worksheetLandmarks: { type: "boolean" },
     challenge: { type: "boolean" },
+    challengeLevels: { type: "array", maxItems: 3, items: { type: "integer", minimum: 1, maximum: 3 } },
+    challengeSpacing: { type: "integer", minimum: 1, maximum: 3 },
     worksheetLegs: {
       type: "array",
       maxItems: 50,

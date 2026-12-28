@@ -40,7 +40,10 @@ describe("locationImportToCsv", () => {
 
   it("T06: returns track warnings and no notes for clean tracks or ordinary imports", () => {
     const warned = '<gpx><trk><trkseg><trkpt lat="40" lon="-96"/><trkpt lat="41" lon="-95"/></trkseg></trk><wpt lat="40" lon="-96"><name>A</name></wpt><wpt lat="41" lon="-95"><name>B</name></wpt></gpx>';
-    expect(locationImportNotes(warned)).toEqual(["Ignored 2 waypoint(s): the track is used for the stops."]);
+    expect(locationImportNotes(warned)).toEqual([]);
+    expect(locationImportNotes(warned, { trackStops: 2 })).toEqual([]);
+    const three = warned.replace("</gpx>", '<wpt lat="40.5" lon="-95.5"><name>C</name></wpt></gpx>');
+    expect(locationImportNotes(three, { trackStops: 2 })).toEqual(["Requested 2 stops, but all 3 waypoints are kept."]);
     expect(locationImportNotes(threePointGpx)).toEqual([]);
     expect(locationImportNotes("[]")).toEqual([]);
     const wpts = '<kml><Placemark><name>A</name><Point><coordinates>1,2</coordinates></Point></Placemark><Placemark><name>B</name><Point><coordinates>3,4</coordinates></Point></Placemark><Placemark><name>C</name><Point><coordinates>5,6</coordinates></Point></Placemark></kml>';

@@ -51,3 +51,20 @@ describe("trip text bounds", () => {
     }
   });
 });
+
+describe("trip challenge levels and spacing", () => {
+  const base = { title: "T", route: ["A", "B"], places: [{ name: "A", lat: 1, lon: 1 }, { name: "B", lat: 2, lon: 2 }] };
+  it("T74: several levels and a spacing are carried, and a single level or spacing 1 is not", () => {
+    const t = validateTrip({ ...base, kids: { challenges: true, levels: [1, 2, 3], spacing: 2 } });
+    expect([t.tier, t.challengeLevels, t.challengeSpacing]).toEqual([3, [1, 2, 3], 2]);
+    const plain = validateTrip({ ...base, kids: { challenges: true, levels: [2], spacing: 1 } });
+    expect([plain.challengeLevels, plain.challengeSpacing]).toEqual([undefined, undefined]);
+  });
+  it("T75: levels must ascend, be at most three, include the tier; spacing 1 to 3; spacing needs challenges (levels alone stay accepted as before)", () => {
+    expect(() => validateTrip({ ...base, tier: 3, kids: { challenges: true, levels: [3, 1] } })).toThrow(/easiest to hardest/);
+    expect(() => validateTrip({ ...base, tier: 3, kids: { challenges: true, levels: [1, 2] } })).toThrow(/does not include the trip tier 3/);
+    expect(() => validateTrip({ ...base, kids: { challenges: true, spacing: 4 } })).toThrow(/spacing must be 1, 2 or 3/);
+    expect(() => validateTrip({ ...base, kids: { levels: [1, 2] } })).not.toThrow();
+    expect(() => validateTrip({ ...base, kids: { spacing: 2 } })).toThrow(/spacing needs challenges: true/);
+  });
+});

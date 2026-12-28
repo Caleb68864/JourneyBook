@@ -82,14 +82,26 @@ describe("track CLI", () => {
       expect(measurePdfPages(readFileSync(out)).map((page) => page.texts.join("")).join(" ")).toContain("not available");
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
-  it("T11: sends parser warnings to stderr one per line", () => {
+  it("T11: sends parser and picker warnings to stderr one per line", () => {
     const dir = mkdtempSync(join(tmpdir(), "jb-track-warning-"));
     try {
       const gpx = join(dir, "warning.gpx");
-      writeFileSync(gpx, `<gpx><trk><trkseg><trkpt lat="40.8" lon="-96.7"/><trkpt lat="40.81" lon="-96.68"/></trkseg></trk><wpt lat="0" lon="0"><name>A</name></wpt><wpt lat="1" lon="1"><name>B</name></wpt></gpx>`);
+      writeFileSync(gpx, `<gpx><trk><trkseg><trkpt lat="40.8" lon="-96.7"/><trkpt lat="40.81" lon="-96.68"/></trkseg></trk><wpt lat="0" lon="0"><name>A</name></wpt><wpt lat="1" lon="1"><name>B</name></wpt><wpt lat="1" lon="1"><name>C</name></wpt></gpx>`);
       intercept(process.stderr);
-      inputFromArgs(["--track", gpx, ...base]);
-      expect(captured.join("")).toContain("warning: Ignored 2 waypoint(s): the track is used for the stops.\n");
+      inputFromArgs(["--track", gpx, "--track-stops", "2", ...base]);
+      expect(captured.join("")).toContain("warning: Requested 2 stops, but all 3 waypoints are kept.\n");
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+  it("T12: a track's waypoints are the stops and its line the route; --ignore-waypoints samples the track", () => {
+    const dir = mkdtempSync(join(tmpdir(), "jb-track-wpt-"));
+    try {
+      const gpx = join(dir, "both.gpx");
+      writeFileSync(gpx, `<gpx><trk><trkseg><trkpt lat="40.80" lon="-96.70"/><trkpt lat="40.81" lon="-96.68"/><trkpt lat="40.80" lon="-96.66"/><trkpt lat="40.80" lon="-96.60"/></trkseg></trk><wpt lat="40.80" lon="-96.601"><name>End</name></wpt><wpt lat="40.80" lon="-96.699"><name>Start</name></wpt></gpx>`);
+      const kept = inputFromArgs(["--track", gpx, ...base]);
+      expect(kept.locations?.map((l) => l.label)).toEqual(["Start", "End"]);
+      expect(kept.routePath).toHaveLength(4);
+      const sampled = inputFromArgs(["--track", gpx, "--ignore-waypoints", "--track-stops", "3", ...base]);
+      expect(sampled.locations?.map((l) => l.label)).toEqual(["both 1", "both 2", "both 3"].map((n) => n.replace("both", "Track")));
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 });

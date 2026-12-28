@@ -103,7 +103,9 @@ public class HttpRenderWorkerClient(HttpClient http, RenderWorkerPollOptions? po
         WorkerWorksheetLeg[]? WorksheetLegs = null,
         bool? Challenge = null,
         // The line the route pages follow; omitted when null.
-        WorkerCenter[]? RoutePath = null);
+        WorkerCenter[]? RoutePath = null,
+        int[]? ChallengeLevels = null,
+        int? ChallengeSpacing = null);
 
     private sealed record WorkerWorksheetLeg(string From, string To);
 
@@ -234,7 +236,9 @@ public class HttpRenderWorkerClient(HttpClient http, RenderWorkerPollOptions? po
                     ? legs.Select(l => new WorkerWorksheetLeg(l.From, l.To)).ToArray()
                     : null,
                 Challenge: request.Challenge ? true : null,
-                RoutePath: routePath);
+                RoutePath: routePath,
+                ChallengeLevels: request.Challenge && request.ChallengeLevels is { Count: > 0 } cl ? cl.ToArray() : null,
+                ChallengeSpacing: request.Challenge ? request.ChallengeSpacing : null);
         }
 
         if (request.Locations.Count > 0)
@@ -276,7 +280,9 @@ public class HttpRenderWorkerClient(HttpClient http, RenderWorkerPollOptions? po
                     ? legs.Select(l => new WorkerWorksheetLeg(l.From, l.To)).ToArray()
                     : null,
                 Challenge: request.Challenge ? true : null,
-                RoutePath: routePath);
+                RoutePath: routePath,
+                ChallengeLevels: request.Challenge && request.ChallengeLevels is { Count: > 0 } cl ? cl.ToArray() : null,
+                ChallengeSpacing: request.Challenge ? request.ChallengeSpacing : null);
         }
 
         throw new InvalidOperationException(
