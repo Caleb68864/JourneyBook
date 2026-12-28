@@ -1938,4 +1938,4 @@ Each entry follows this shape:
 - Evidence: `TripServiceTests` (6, Docker-free), `TripApiTests` (3, over the real host), web `TripPage.test.tsx` T01-T06 and the list page button test.
 - Surfaces: dotnet/JourneyBook.{Application/Trips/TripDtos.cs,Infrastructure/Trips/TripService.cs,Infrastructure/DependencyInjection.cs}, apps/api/{Program.cs,Endpoints/TripEndpoints.cs}, apps/web/src/{api/trips.ts,routes/TripPage.tsx,routes/ProjectListPage.tsx,App.tsx}
 - Commit: PR blitz/1228-trip-api
-
+- Lint fix: `guessTripFormat` strips a byte-order mark with `charCodeAt` instead of a regex literal holding the character (`no-irregular-whitespace`).

@@ -43,7 +43,8 @@ export interface TripInput {
 
 /** The format a trip's text is most likely in: JSON starts with a brace. */
 export function guessTripFormat(text: string): "yaml" | "json" {
-  return text.replace(/^﻿/, "").trimStart().startsWith("{") ? "json" : "yaml";
+  const body = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text; // a byte-order mark
+  return body.trimStart().startsWith("{") ? "json" : "yaml";
 }
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
