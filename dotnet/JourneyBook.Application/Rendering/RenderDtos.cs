@@ -53,7 +53,9 @@ public record RenderProjectRequest(
     bool WorksheetLandmarks = false,
     IReadOnlyList<RenderWorksheetLegDto>? WorksheetLegs = null,
     // Explorer Challenge pages (camelCase `challenge`, sent only when on); levels 1 to 3 only.
-    bool Challenge = false);
+    bool Challenge = false,
+    // An imported track's line for the route pages to follow (needs Route). Per request, not saved.
+    IReadOnlyList<RenderPointDto>? RoutePath = null);
 
 /// <summary>
 /// Render-accepted response (202): the record id, its status at the moment of
@@ -185,7 +187,14 @@ public record RenderWorkerRequest(
     bool WorksheetLandmarks = false,
     IReadOnlyList<RenderWorksheetLegDto>? WorksheetLegs = null,
     // Explorer Challenge pages (camelCase `challenge`, sent only when on); levels 1 to 3 only.
-    bool Challenge = false);
+    bool Challenge = false,
+    // The line route pages follow and the route overlay draws, instead of straight lines
+    // between stops (camelCase `routePath` on the wire, sent only when set). Used only with
+    // Route; see RenderService.RoutePathError.
+    IReadOnlyList<RenderPointDto>? RoutePath = null);
+
+/// <summary>One point of a route path, WGS84.</summary>
+public record RenderPointDto(double Longitude, double Latitude);
 
 /// <summary>A hand-picked worksheet leg: each end a location ("L2") or a landmark's name.</summary>
 public record RenderWorksheetLegDto(string From, string To);

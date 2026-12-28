@@ -5,7 +5,7 @@ import { LocationList } from "./LocationList";
 
 /** The DOM half: the picker offers JSON, and what reaches `onImport` is always CSV. */
 
-function renderList(onImport: (csv: string) => Promise<number>) {
+function renderList(onImport: (csv: string) => Promise<number>, onTrackPath?: (path: { lng: number; lat: number }[] | null) => void) {
   const noop = async () => {};
   render(
     <LocationList
@@ -18,6 +18,7 @@ function renderList(onImport: (csv: string) => Promise<number>) {
       onSetPin={noop}
       onSetZoomLevels={noop}
       onImport={onImport}
+      onTrackPath={onTrackPath}
     />,
   );
   return screen.getByLabelText(/import csv, json, gpx or kml/i) as HTMLInputElement;
@@ -98,5 +99,17 @@ describe("LocationList import", () => {
     await screen.findByText("That file is larger than 5 MB, so it was not read.");
     expect(text).not.toHaveBeenCalled();
     expect(onImport).not.toHaveBeenCalled();
+  });
+
+  it("T31: tells the page a track's line after a successful import, and nothing for a CSV", async () => {
+    const onTrackPath = vi.fn();
+    const input = renderList(async () => 3, onTrackPath);
+    pick(input, "name,lng,lat\nA,-96.7,40.8\n", "a.csv");
+    await screen.findByText("Imported 3 locations.");
+    expect(onTrackPath).not.toHaveBeenCalled();
+    const gpx = '<gpx><trk><trkseg><trkpt lat="40.80" lon="-96.70"/><trkpt lat="40.81" lon="-96.68"/><trkpt lat="40.80" lon="-96.66"/></trkseg></trk></gpx>';
+    pick(input, gpx, "ridge.gpx");
+    await waitFor(() => expect(onTrackPath).toHaveBeenCalledTimes(1));
+    expect(onTrackPath).toHaveBeenCalledWith([{ lng: -96.7, lat: 40.8 }, { lng: -96.68, lat: 40.81 }, { lng: -96.66, lat: 40.8 }]);
   });
 });

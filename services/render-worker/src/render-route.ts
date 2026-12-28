@@ -134,6 +134,8 @@ const renderBodySchema = {
     tileMaxZoom: { type: "integer", minimum: 0, maximum: 24 },
     outputPath: { type: "string", minLength: 1 },
     route: { type: "boolean" },
+    // The line the route pages follow (an imported track), at most MAX_ROUTE_PATH_POINTS in render.ts.
+    routePath: { type: "array", maxItems: 5000, items: centerSchema },
     landmarks: {
       type: "array",
       items: {

@@ -1912,3 +1912,11 @@ Each entry follows this shape:
 - Surfaces: packages/render-cli/src/{census.ts,census.test.ts}, vault/development-roadmap.md, vault/staged-build-roadmap.md
 - Commit: PR blitz/1228-review
 
+## 2026-12-28 — The track's line travels through the API, worker and web (`routePath`)
+- Symptom: a GPX/KML import on the command line made the route pages follow the track (`routePath`), but the web app and the API only had straight lines between stops, and `routePath` was listed as a non-wire engine field.
+- Change: `routePath` is a wire field. Worker schema: an array of `{lng, lat}` (range-checked), at most 5,000 points (`MAX_ROUTE_PATH_POINTS` in `render.ts`, which also checks it). API: `RenderProjectRequest.RoutePath` (400 when Route is off, under two points, over 5,000, or a point is out of range: `RenderService.RoutePathError`), sent to the worker only with Route on. Web: importing a track keeps its line (thinned to 200 points like the CLI's) and the editor offers "Follow the imported track" under Generate Route Atlas.
+- Decided by agent (owner may revisit): the line is held in the page for the visit and sent per render, not saved with the project. Saving it needs a migration and a project-export format change; it is a small step if wanted. A later CSV import leaves the held line alone; importing another track replaces it.
+- Evidence: worker `render-route-path.test.ts` T01-T02, `render-prebuilt.test.ts` routePath validation, `ChallengeWireTests` T08-T09, `WorkerWirePayloadParityTests` (sends a path), web `location-import.test.ts` T20-T21, `LocationList.import.test.tsx` T31, `render-options.test.ts` T10, and the editor test that an imported GPX reaches Generate.
+- Surfaces: packages/render-cli/src/render.ts, services/render-worker/src/render-route.ts, dotnet/JourneyBook.{Application/Rendering/RenderDtos.cs,Infrastructure/Rendering/{RenderService,HttpRenderWorkerClient}.cs}, apps/web/src/{lib/{location-import,render-options}.ts,components/LocationList.tsx,routes/ProjectEditorPage.tsx,api/client.ts}
+- Commit: PR blitz/1228-polyline
+

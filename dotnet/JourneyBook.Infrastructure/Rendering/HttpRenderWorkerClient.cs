@@ -101,7 +101,9 @@ public class HttpRenderWorkerClient(HttpClient http, RenderWorkerPollOptions? po
         bool? Worksheet = null,
         bool? WorksheetLandmarks = null,
         WorkerWorksheetLeg[]? WorksheetLegs = null,
-        bool? Challenge = null);
+        bool? Challenge = null,
+        // The line the route pages follow; omitted when null.
+        WorkerCenter[]? RoutePath = null);
 
     private sealed record WorkerWorksheetLeg(string From, string To);
 
@@ -185,6 +187,11 @@ public class HttpRenderWorkerClient(HttpClient http, RenderWorkerPollOptions? po
                 .ToArray()
             : null;
 
+        // Only with Route on, and only a usable line: the engine ignores it otherwise.
+        var routePath = request is { Route: true, RoutePath.Count: >= 2 }
+            ? request.RoutePath.Select(p => new WorkerCenter(p.Longitude, p.Latitude)).ToArray()
+            : null;
+
         // Extent-driven (bbox grid) is the base when an extent exists; the
         // locations are appended. With no extent, render the locations alone
         // (mode "location"), passing the first as `center` for legacy validation.
@@ -226,7 +233,8 @@ public class HttpRenderWorkerClient(HttpClient http, RenderWorkerPollOptions? po
                 WorksheetLegs: request.WorksheetLegs is { Count: > 0 } legs
                     ? legs.Select(l => new WorkerWorksheetLeg(l.From, l.To)).ToArray()
                     : null,
-                Challenge: request.Challenge ? true : null);
+                Challenge: request.Challenge ? true : null,
+                RoutePath: routePath);
         }
 
         if (request.Locations.Count > 0)
@@ -267,7 +275,8 @@ public class HttpRenderWorkerClient(HttpClient http, RenderWorkerPollOptions? po
                 WorksheetLegs: request.WorksheetLegs is { Count: > 0 } legs
                     ? legs.Select(l => new WorkerWorksheetLeg(l.From, l.To)).ToArray()
                     : null,
-                Challenge: request.Challenge ? true : null);
+                Challenge: request.Challenge ? true : null,
+                RoutePath: routePath);
         }
 
         throw new InvalidOperationException(

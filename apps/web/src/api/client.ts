@@ -549,6 +549,8 @@ export const api = {
         worksheetLegs?: { from: string; to: string }[];
         /** Explorer Challenge questions and answer key; available at levels 1 to 3. */
         challenge?: boolean;
+        /** An imported track's line for the route pages to follow (needs `route`); at most 5000 points. */
+        routePath?: { lng: number; lat: number }[];
       },
     ) =>
       request<RenderResult>("POST", `/projects/${projectId}/render`, { tier, ...opts }),

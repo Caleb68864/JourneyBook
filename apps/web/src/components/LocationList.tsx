@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Location } from "../api/client";
-import { locationImportNotes, locationImportToCsv } from "../lib/location-import";
+import { locationImportNotes, locationImportRoutePath, locationImportToCsv } from "../lib/location-import";
 import { PinEditor } from "./PinEditor";
 
 interface ScalePresetOption {
@@ -49,6 +49,8 @@ interface LocationListProps {
   onSetZoomLevels: (loc: Location, zoomLevels: string[] | null) => Promise<void>;
   /** Bulk-import from CSV text (a JSON backup is converted first); resolves to the number imported. */
   onImport: (csv: string) => Promise<number>;
+  /** Told the line of an imported track (null when the file had none) so Generate can follow it. */
+  onTrackPath?: (path: { lng: number; lat: number }[] | null) => void;
   /** If true, user can click map to drop pin — communicated to parent */
   onStartDrop?: () => void;
 }
@@ -66,6 +68,7 @@ export function LocationList({
   onSetPin,
   onSetZoomLevels,
   onImport,
+  onTrackPath,
   onStartDrop,
 }: LocationListProps) {
   const [name, setName] = useState("");
@@ -113,6 +116,7 @@ export function LocationList({
       }
       const count = await onImport(locationImportToCsv(text, { trackStops: stopCount }));
       const notes = locationImportNotes(text, { trackStops: stopCount });
+      if (isTrack) onTrackPath?.(locationImportRoutePath(text));
       setImportMsg([`Imported ${count} location${count === 1 ? "" : "s"}.`, ...notes].join(" "));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to import locations.");

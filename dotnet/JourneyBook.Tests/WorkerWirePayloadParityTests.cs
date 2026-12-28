@@ -195,7 +195,8 @@ public class WorkerWirePayloadParityTests
         Worksheet: true,
         WorksheetLandmarks: true,
         WorksheetLegs: [new RenderWorksheetLegDto("L1", "Water tower")],
-        Challenge: true);
+        Challenge: true,
+        RoutePath: [new RenderPointDto(-96.7, 40.8), new RenderPointDto(-96.66, 40.82)]);
 
     /// <summary>Captures POST bodies and answers the job protocol so the call completes.</summary>
     private sealed class CapturePostHandler(List<string> bodies) : HttpMessageHandler

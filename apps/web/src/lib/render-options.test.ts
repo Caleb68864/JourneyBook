@@ -189,3 +189,14 @@ describe("toRenderRequestBody, worksheet extras", () => {
     expect("worksheetLegs" in toRenderRequestBody({ ...DEFAULT_RENDER_OPTIONS, worksheet: true })).toBe(false);
   });
 });
+
+describe("routePath", () => {
+  const path = [{ lng: -96.7, lat: 40.8 }, { lng: -96.66, lat: 40.82 }];
+  it("T10: is sent only with route on and at least two points", () => {
+    expect(DEFAULT_RENDER_OPTIONS.routePath).toBeNull();
+    expect(toRenderRequestBody({ ...DEFAULT_RENDER_OPTIONS, route: true })).not.toHaveProperty("routePath");
+    expect(toRenderRequestBody({ ...DEFAULT_RENDER_OPTIONS, route: false, routePath: path })).not.toHaveProperty("routePath");
+    expect(toRenderRequestBody({ ...DEFAULT_RENDER_OPTIONS, route: true, routePath: path.slice(0, 1) })).not.toHaveProperty("routePath");
+    expect(toRenderRequestBody({ ...DEFAULT_RENDER_OPTIONS, route: true, routePath: path })).toMatchObject({ routePath: path });
+  });
+});

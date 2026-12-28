@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { Location, Project } from "../api/client";
 import { buildProjectExport } from "./project-transfer";
-import { locationImportNotes, locationImportToCsv } from "./location-import";
+import { locationImportNotes, locationImportRoutePath, locationImportToCsv } from "./location-import";
 
 const threePointGpx = `<gpx><trk><name>Ridge Walk</name><trkseg><trkpt lat="40.80" lon="-96.70"><ele>360</ele></trkpt><trkpt lat="40.81" lon="-96.68"/><trkpt lat="40.80" lon="-96.66"/></trkseg></trk></gpx>`;
 const threePointKml = `<kml><Document><Placemark><name>Trailhead</name><description>Park here</description><Point><coordinates>-96.70,40.80,0</coordinates></Point></Placemark><Placemark><name>Overlook, east</name><Point><coordinates>-96.68,40.81,0</coordinates></Point></Placemark><Placemark><name>Creek</name><Point><coordinates>-96.66,40.80,0</coordinates></Point></Placemark></Document></kml>`;
@@ -105,5 +105,20 @@ describe("locationImportToCsv", () => {
 
   it("leaves a missing name for the server to reject with the rest of the file's errors", () => {
     expect(locationImportToCsv('[{"lng":1,"lat":2}]')).toContain("\n,1,2,");
+  });
+});
+
+describe("locationImportRoutePath", () => {
+  it("T20: gives a track's line, and null for a CSV or a single point", () => {
+    expect(locationImportRoutePath(threePointGpx)).toEqual([{ lng: -96.7, lat: 40.8 }, { lng: -96.68, lat: 40.81 }, { lng: -96.66, lat: 40.8 }]);
+    expect(locationImportRoutePath("name,lng,lat\nTrailhead,-96.7,40.8\n")).toBeNull();
+    expect(locationImportRoutePath(`<gpx><wpt lat="40.8" lon="-96.7"><name>One</name></wpt></gpx>`)).toBeNull();
+  });
+  it("T21: thins a long line to at most 200 points, keeping both ends", () => {
+    const pts = Array.from({ length: 5000 }, (_, i) => `<trkpt lat="${40 + Math.sin(i / 50) / 100}" lon="${-96 + i / 10000}"/>`).join("");
+    const path = locationImportRoutePath(`<gpx><trk><trkseg>${pts}</trkseg></trk></gpx>`)!;
+    expect(path.length).toBeLessThanOrEqual(200);
+    expect(path[0]!.lng).toBe(-96);
+    expect(path.at(-1)!.lng).toBeCloseTo(-96 + 4999 / 10000, 6);
   });
 });

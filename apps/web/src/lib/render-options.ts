@@ -74,6 +74,11 @@ export interface RenderOptionsState {
   worksheetLegs: { from: string; to: string }[];
   /** Explorer Challenge questions and answer key, available at levels 1 to 3. */
   challenge: boolean;
+  /**
+   * An imported track's line for the route pages to follow, or null for straight lines between
+   * stops. Held by the editor for the session, never saved; sent only with `route`.
+   */
+  routePath: { lng: number; lat: number }[] | null;
 }
 
 export const DEFAULT_RENDER_OPTIONS: RenderOptionsState = {
@@ -97,6 +102,7 @@ export const DEFAULT_RENDER_OPTIONS: RenderOptionsState = {
   worksheetLandmarks: false,
   worksheetLegs: [],
   challenge: false,
+  routePath: null,
 };
 
 /** The `POST /projects/{id}/render` body for a given panel state. */
@@ -119,6 +125,7 @@ export interface RenderRequestBody {
   worksheetLandmarks?: true;
   worksheetLegs?: { from: string; to: string }[];
   challenge?: true;
+  routePath?: { lng: number; lat: number }[];
 }
 
 /**
@@ -163,6 +170,8 @@ export function toRenderRequestBody(state: RenderOptionsState): RenderRequestBod
     ...(state.worksheet && state.worksheetLandmarks ? { worksheetLandmarks: true as const } : {}),
     ...(state.worksheet && state.worksheetLegs.length > 0 ? { worksheetLegs: state.worksheetLegs } : {}),
     ...(state.challenge && state.tier <= 3 ? { challenge: true as const } : {}),
+    // A path without Route would only be refused by the API, so it travels with Route.
+    ...(state.route && state.routePath && state.routePath.length >= 2 ? { routePath: state.routePath } : {}),
   };
 }
 
