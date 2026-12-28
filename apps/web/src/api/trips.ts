@@ -87,6 +87,12 @@ export const tripsApi = {
   render: (input: TripInput, basemap: boolean) => call<TripRender>("POST", "/render", body(input, { basemap })),
   job: (jobId: string) => call<TripJob>("GET", `/jobs/${encodeURIComponent(jobId)}`),
   cancel: async (jobId: string) => {
-    await fetch(`/api/trips/jobs/${encodeURIComponent(jobId)}`, { method: "DELETE" });
+    let res: Response;
+    try {
+      res = await fetch(`/api/trips/jobs/${encodeURIComponent(jobId)}`, { method: "DELETE" });
+    } catch (err) {
+      throw new Error(`Could not reach the server: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    if (!res.ok) throw new Error(res.status === 404 ? "The worker no longer knows this render." : `The server answered ${res.status}.`);
   },
 };

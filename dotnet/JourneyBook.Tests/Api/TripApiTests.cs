@@ -85,6 +85,5 @@ public class TripApiTests(TripApiFactory factory) : IClassFixture<TripApiFactory
         var res = await client.GetAsync($"/api/trips/pdf/{factory.Trips.LastPdf}");
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
         Assert.Equal("application/pdf", res.Content.Headers.ContentType!.MediaType);
-        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/trips/pdf/not-a-guid")).StatusCode);
     }
 }

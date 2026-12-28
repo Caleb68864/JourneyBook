@@ -23,6 +23,8 @@ kids: { challenges: true }
 
 /** How often a running trip render is asked about, in ms. */
 const POLL_MS = 2000;
+/** Polls in a row that may fail before the page stops following the render. */
+const MAX_POLL_FAILURES = 5;
 
 interface TripPageProps {
   onBack: () => void;
@@ -41,9 +43,13 @@ export function TripPage({ onBack }: TripPageProps) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const alive = useRef(true);
 
-  useEffect(() => () => {
+  useEffect(() => {
+    // StrictMode runs an effect, its cleanup and the effect again in development: the flag must come back.
+    alive.current = true;
+    return () => {
     alive.current = false;
     if (timer.current) clearTimeout(timer.current);
+    };
   }, []);
 
   const input = (): TripInput => ({ trip: text, format: guessTripFormat(text), explorer, date });
@@ -63,7 +69,7 @@ export function TripPage({ onBack }: TripPageProps) {
     }
   }
 
-  function poll(jobId: string) {
+  function poll(jobId: string, failures = 0) {
     timer.current = setTimeout(async () => {
       try {
         const next = await tripsApi.job(jobId);
@@ -72,6 +78,8 @@ export function TripPage({ onBack }: TripPageProps) {
         if (next.state === "rendering") poll(jobId);
       } catch (err) {
         if (!alive.current) return;
+        // A blip while the worker is busy is not the render ending: keep asking a few times.
+        if (failures + 1 < MAX_POLL_FAILURES) { poll(jobId, failures + 1); return; }
         setError(err instanceof Error ? err.message : "Lost track of the render.");
         setStarted(null);
       }
@@ -80,6 +88,7 @@ export function TripPage({ onBack }: TripPageProps) {
 
   async function handleGenerate() {
     setError(null);
+    setPlan(null);
     setJob(null);
     setStarted(null);
     setBusy(true);
@@ -97,7 +106,11 @@ export function TripPage({ onBack }: TripPageProps) {
 
   async function handleCancel() {
     if (!started) return;
-    await tripsApi.cancel(started.jobId);
+    try {
+      await tripsApi.cancel(started.jobId);
+    } catch (err) {
+      if (alive.current) setError(err instanceof Error ? err.message : "Could not cancel the render.");
+    }
   }
 
   const empty = text.trim().length === 0;
@@ -124,7 +137,7 @@ export function TripPage({ onBack }: TripPageProps) {
           <textarea
             id="trip-text"
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => { setText(e.target.value); setPlan(null); }}
             rows={16}
             spellCheck={false}
             className="border border-bark-400 bg-cream-50 p-3 font-mono text-xs text-charcoal-900 focus:outline-none focus:ring-2 focus:ring-forest-700"

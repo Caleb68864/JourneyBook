@@ -124,7 +124,8 @@ export async function tripRoute(app: FastifyInstance, opts: TripWorkerOptions): 
     }
   }
 
-  const bodyLimit = MAX_TRIP_FILE_BYTES * 2;
+  // The API sends JSON, which can escape every character of a 1 MB trip to six bytes.
+  const bodyLimit = MAX_TRIP_FILE_BYTES * 8;
 
   // Fastify's ajv runs with removeAdditional, which would silently drop an unknown field (render-route.ts
   // explains). Name it back to the caller instead.
@@ -181,27 +182,33 @@ export async function tripRoute(app: FastifyInstance, opts: TripWorkerOptions): 
       return reply.status(500).send({ error: "Internal trip error" });
     }
 
-    if (jobs.activeCount() >= maxActiveJobs) {
-      return reply.status(429).send({ error: `Render worker is already running ${maxActiveJobs} jobs; retry when one finishes.` });
+    // One slot stays free for project renders, which fail outright on a 429 where a trip can just wait.
+    const tripSlots = Math.max(1, maxActiveJobs - 1);
+    if (jobs.activeCount() >= tripSlots) {
+      return reply.status(429).send({ error: `Render worker is already running ${jobs.activeCount()} jobs; retry when one finishes.` });
     }
 
     await fs.promises.mkdir(path.dirname(fullOutputPath), { recursive: true });
+    const partialPath = `${fullOutputPath}.part`;
     const { id: jobId, signal } = jobs.create();
     const start = Date.now();
 
     void (async () => {
       try {
+        // Written beside the final name and renamed when whole, so the download URL never serves half a PDF.
         const result = await renderAtlas({
           ...prepared.input,
-          outputPath: fullOutputPath,
+          outputPath: partialPath,
           // Never from the wire: the operator's cache, set last so the spread cannot lose to the body.
           ...(cacheDir ? { cacheDir } : {}),
           onProgress: (p) => jobs.progress(jobId, p),
           signal,
         });
+        await fs.promises.rename(partialPath, fullOutputPath);
         jobs.complete(jobId, requestedRelPath, result.pageCount, result.attribution, result.deliveredDpi, result.tileCoverage);
         app.log.info({ jobId, outputPath: requestedRelPath, pageCount: result.pageCount, kind: "trip", outcome: "success", elapsedMs: Date.now() - start });
       } catch (err) {
+        await fs.promises.rm(partialPath, { force: true }).catch(() => undefined);
         const kind = classify(err);
         jobs.fail(jobId, kind, err instanceof Error ? err.message : String(err));
         app.log[kind === "upstream" ? "warn" : "info"]({ jobId, outputPath: requestedRelPath, kind: "trip", outcome: kind === "cancelled" ? "cancelled" : "error", errorKind: kind, elapsedMs: Date.now() - start });

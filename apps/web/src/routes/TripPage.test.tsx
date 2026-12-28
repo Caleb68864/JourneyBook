@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, cleanup, fireEvent, waitFor, act } from "@testing-library/react";
+import { StrictMode } from "react";
 import { TripPage } from "./TripPage";
 import { guessTripFormat } from "../api/trips";
 
@@ -105,5 +106,41 @@ describe("TripPage", () => {
     await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.url === "/api/trips/jobs/job-1")).toBe(true));
     await act(async () => { await vi.advanceTimersByTimeAsync(2100); });
     expect((await screen.findByRole("alert")).textContent).toBe("The render failed: Tile source unreachable");
+  });
+
+  it("T07: works under StrictMode, which runs effects twice in development", async () => {
+    serve({ "POST /api/trips/plan": () => ({ json: plan }) });
+    render(<StrictMode><TripPage onBack={() => {}} /></StrictMode>);
+    type("title: x");
+    fireEvent.click(screen.getByRole("button", { name: "Check the plan" }));
+    await screen.findByText(/Weekend Trip: about 24 PDF pages/);
+    expect((screen.getByRole("button", { name: "Check the plan" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("T08: a failed poll or two does not end the render; five in a row do", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let polls = 0;
+    serve({
+      "POST /api/trips/render": () => ({ status: 202, json: started }),
+      "GET /api/trips/jobs/job-1": () => (++polls <= 2
+        ? { status: 500, json: { error: "worker busy" } }
+        : { json: { id: "job-1", state: "completed", page: 24, pageCount: 24, phase: "done", error: null } }),
+    });
+    render(<TripPage onBack={() => {}} />);
+    type("title: x");
+    fireEvent.click(screen.getByRole("button", { name: "Generate PDF" }));
+    await screen.findByText(/Rendering/);
+    for (let i = 0; i < 3; i++) await act(async () => { await vi.advanceTimersByTimeAsync(2100); });
+    expect(await screen.findByRole("link", { name: "Download the PDF" })).toBeTruthy();
+  });
+
+  it("T09: editing the trip clears the plan shown for the old text", async () => {
+    serve({ "POST /api/trips/plan": () => ({ json: plan }) });
+    render(<TripPage onBack={() => {}} />);
+    type("title: x");
+    fireEvent.click(screen.getByRole("button", { name: "Check the plan" }));
+    await screen.findByText(/Weekend Trip: about 24/);
+    type("title: y");
+    expect(screen.queryByText(/Weekend Trip: about 24/)).toBeNull();
   });
 });
