@@ -51,6 +51,13 @@ Independent review of PRs #26 and #27. Each item below was reproduced against bu
 - [x] **R12 (low): `tripDistanceText` prints "about 1 mi (1 km)" for 0 m and anything under ~1.3 mi** (`Math.max(1, ...)`). Level 3 challenge answers include zone and letters while the prompt asks for "the four numbers". `stopsToCsv` does not neutralise a leading `=`, `+`, `-`, `@`.
 - [x] ~~GPX malformed-coordinate handling~~ already satisfied: parser test T09 and the web import path surface the error (web suite 260 passing).
 
+### Blitz 2026-12-28: review of the 12-21 merges (#29-#33)
+
+- Read every diff merged 12-21 (R1-R12, the CI change, control-character refusal). Confirmed and fixed: the Census lookup printed the geocoder's `matchedAddress` to the terminal unfiltered, so an ESC sequence or a 5,000-character answer reached the screen; `census.ts` now replaces control and text-direction characters with spaces and caps the text at 200 characters (T68 fails on the old code).
+- **Retention race (MapPackageJobs) not reproduced.** The old order (`_jobs` set, then `_finishedAt`) was run through the old test body 4,000 times, 128 at a time, with the machine at load average 50+: 0 failures. The only failing path is a thread held for more than about 70 ms between two statements. The new order (timestamp first) is logically sound and the polling test no longer depends on a fixed sleep, so both stay; there is no failing test for the old order.
+- **R9 re-checked, still not reproducible.** Prompts hold only `L#` labels; the longest prompt is asserted whole by `challenge-pages.test.ts` T01 and the only paper is Letter (`paper: only letter is supported`), whose landscape pages are wider than portrait.
+- Wall-clock bounds in tests (`track-stops` T03 at 1,500 ms, the 5 s default timeout on `track-parse` T11, `trip-yaml` T56 and two `ProjectEditorPage` tests) fail when the machine is at load average 50+ and pass alone. Not changed.
+
 Baseline 2026-12-14: TS 273 + 124 + 141 + 260 + 248 + 49 = 1,095 passing.
 
 ## Queue update — 2026-12-07

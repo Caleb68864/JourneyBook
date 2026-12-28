@@ -90,6 +90,21 @@ describe("Census lookup", () => {
     expect(source).toMatch(/export async function lookupCensusAddress\([\s\S]*?\bfetch\(censusLookupUrl\(trimmed\)/);
   });
 
+  it("T68: terminal control characters in a matched address are replaced, and its length is capped", async () => {
+    const fake = vi.fn<FetchLike>().mockResolvedValue(response(reply([
+      { matchedAddress: "100 EXAMPLE RD\u001b[2J\u202e\u009b\u2066, TESTVILLE", coordinates: { x: -98.2, y: 41.2 } },
+      { matchedAddress: "\u0007\u0000", coordinates: { x: -98.2, y: 41.2 } },
+      { matchedAddress: "X".repeat(5000), coordinates: { x: -98.3, y: 41.3 } },
+    ])));
+    const matches = await lookupCensusAddress("100 Example Rd", fake);
+    expect(matches).toHaveLength(2);
+    expect(matches[0]!.matchedAddress).toBe("100 EXAMPLE RD [2J , TESTVILLE");
+    expect(matches[1]!.matchedAddress).toHaveLength(200);
+    expect(formatCensusMatches("ho\rme\u001b[0m", matches)).toContain('"ho me [0m": 2 match(es)');
+    // eslint-disable-next-line no-control-regex -- the point of this pattern is to match control characters
+    expect(formatCensusMatches("home", matches)).not.toMatch(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/);
+  });
+
   it("T60: refuses redirects at the fetch boundary", async () => {
     const fake = vi.fn<FetchLike>().mockResolvedValue(response(reply([])));
     await lookupCensusAddress("100 Example Rd, Testville", fake);

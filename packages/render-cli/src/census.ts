@@ -22,6 +22,14 @@ export type CensusFetch = FetchLike;
 /** The Census Bureau endpoint used for opt-in address lookups. */
 export const CENSUS_GEOCODER_URL = "https://geocoding.geo.census.gov/geocoder/locations/onelineaddress";
 const MAX_RESPONSE_BYTES = 1024 * 1024;
+const MAX_MATCHED_ADDRESS = 200;
+
+/** The answer is printed to a terminal: control and text-direction characters (including ESC) become spaces, and the length is capped. */
+// eslint-disable-next-line no-control-regex -- the point of this pattern is to match control characters
+const UNSAFE_TEXT = /[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/g;
+export function cleanMatched(text: string): string {
+  return Array.from(text.replace(UNSAFE_TEXT, " ").replace(/\s+/g, " ").trim()).slice(0, MAX_MATCHED_ADDRESS).join("").trim();
+}
 
 /** Builds the Census geocoder URL for one trimmed or untrimmed address. */
 export function censusLookupUrl(address: string): string {
@@ -119,7 +127,9 @@ export async function lookupCensusAddress(
       const lat = coordinates.y;
       if (typeof lat !== "number" || typeof lng !== "number" || !Number.isFinite(lat) || !Number.isFinite(lng)) return [];
       if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return [];
-      return [{ matchedAddress: match.matchedAddress, lat, lng }];
+      const matchedAddress = cleanMatched(match.matchedAddress);
+      if (!matchedAddress) return [];
+      return [{ matchedAddress, lat, lng }];
     });
   } finally {
     clearTimeout(timer);
@@ -128,6 +138,7 @@ export async function lookupCensusAddress(
 
 /** Formats a lookup without choosing a match or changing the trip file. */
 export function formatCensusMatches(label: string, matches: readonly CensusMatch[]): string {
+  label = cleanMatched(label);
   if (matches.length === 0) {
     return `"${label}": no match from the Census geocoder. Check the spelling, or find the spot on a map and type its lat and lon.\n`;
   }
