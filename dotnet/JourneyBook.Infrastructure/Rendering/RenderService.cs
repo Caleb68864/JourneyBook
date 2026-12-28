@@ -340,6 +340,8 @@ public class RenderService(
                 : null;
         if (request.ChallengeSpacing is { } spacing && (spacing < 1 || spacing > 3))
             return "Challenge spacing must be a whole number from 1 to 3.";
+        if (request.ChallengeSpacing is { } reach && project.Locations.Count <= reach)
+            return $"Challenge spacing {reach} needs more than {reach} locations.";
         if (request.ChallengeLevels is { } levels)
         {
             if (levels.Count > 3 || levels.Any(l => l < 1 || l > 3))

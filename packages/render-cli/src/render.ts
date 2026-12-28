@@ -481,6 +481,10 @@ function validateInput(input: RenderAtlasInput): void {
     if (!input.challenge) throw new Error("Invalid challenge: challengeLevels and challengeSpacing need challenge.");
     const problem = challengeSettingsError(input.tier, input.challengeLevels, input.challengeSpacing);
     if (problem) throw new Error(`Invalid challenge: ${problem}`);
+    const stopCount = (input.locations ?? []).length;
+    if (input.challengeSpacing !== undefined && input.challengeSpacing >= stopCount) {
+      throw new Error(`Invalid challenge: spacing ${input.challengeSpacing} needs more than ${input.challengeSpacing} locations (it has ${stopCount}).`);
+    }
   }
   if (input.challenge) {
     const locationCount = input.locations && input.locations.length > 0 ? input.locations.length : input.center ? 1 : 0;

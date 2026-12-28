@@ -185,6 +185,9 @@ describe("Explorer Challenge pages", () => {
     const easyKey = textOf(measurePdfPages(await renderAtlasPdfToBuffer({ contract, tableOfContents: false, panels, challenge: easy })).at(-1)!);
     expect(easyKey).toContain("From L1 to L2 (level 1)");
     expect(easyKey).not.toContain("A grid square is named");
+    // A level-3 book with no level-3 leg does not explain the grid.
+    const noGrid = { level: 3 as const, pages: buildChallenges(contract, { level: 3, levels: [1, 1], usngSquare: () => "x" }) };
+    expect(textOf(measurePdfPages(await renderAtlasPdfToBuffer({ contract, tableOfContents: false, panels, challenge: noGrid })).at(-1)!)).not.toContain("A grid square is named");
     // One level throughout reads as before: no level labels.
     expect(textOf(measurePdfPages(await renderAtlasPdfToBuffer({ contract, tableOfContents: false, panels, challenge: challenge(2) })).at(-1)!)).not.toContain("(level");
   });

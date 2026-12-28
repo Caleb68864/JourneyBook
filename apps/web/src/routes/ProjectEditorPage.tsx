@@ -881,7 +881,7 @@ export function ProjectEditorPage({ projectId, onBack }: ProjectEditorPageProps)
                     <span className="font-mono text-[10px] text-bark-600">Ask about the stop</span>
                     <select
                       aria-label="Challenge question reach"
-                      value={challengeSpacing}
+                      value={Math.min(challengeSpacing, Math.max(1, locations.length - 1))}
                       onChange={(e) => setChallengeSpacing(Number(e.target.value))}
                       className="rounded border border-bark-300 bg-white px-1 font-mono text-[10px]"
                     >

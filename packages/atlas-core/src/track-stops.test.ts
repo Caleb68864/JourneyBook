@@ -127,4 +127,15 @@ describe("waypoints alongside a track", () => {
     expect(parsed.waypoints.map((w) => w.name)).toEqual(["A", "Null Island"]);
     expect(parsed.warnings).toEqual(["Skipped 2 waypoint(s) without a usable latitude and longitude."]);
   });
+  it("T85: two waypoints between the same two track points still come out in travel order", () => {
+    const sparse: ParsedTrack = { ...track([{ lng: -96.70, lat: 40.8 }, { lng: -96.65, lat: 40.8 }, { lng: -96.60, lat: 40.8 }]),
+      waypoints: [{ name: "East", lng: -96.64, lat: 40.8, desc: "" }, { name: "West", lng: -96.66, lat: 40.8, desc: "" }] };
+    expect(pickStops(sparse).map((s) => s.name)).toEqual(["West", "East"]);
+  });
+  it("T86: unnamed waypoints (the parser's Waypoint N) do not replace the sampled track", () => {
+    const unnamed = { ...track(line), waypoints: [{ name: "Waypoint 1", lng: -96.7, lat: 40.8, desc: "" }, { name: "Waypoint 2", lng: -96.66, lat: 40.8, desc: "" }] };
+    expect(pickStops(unnamed, 3)).toHaveLength(3);
+    const oneNamed = { ...unnamed, waypoints: [{ name: "Start", lng: -96.7, lat: 40.8, desc: "" }, unnamed.waypoints[1]!] };
+    expect(pickStops(oneNamed, 3)).toHaveLength(3);
+  });
 });

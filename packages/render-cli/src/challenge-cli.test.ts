@@ -212,6 +212,8 @@ describe("challenge levels and spacing flags", () => {
     expect(() => assembleContract({ ...base, challengeLevels: [1] })).toThrow("Invalid challenge: challengeLevels and challengeSpacing need challenge.");
     expect(() => assembleContract({ ...base, challenge: true, challengeLevels: [1, 3] })).toThrow(/needs a map of tier 3/);
     expect(() => assembleContract({ ...base, challenge: true, challengeSpacing: 4 })).toThrow(/spacing/);
+    expect(() => assembleContract({ ...base, challenge: true, challengeSpacing: 2 })).toThrow("needs more than 2 locations (it has 2)");
     expect(() => assembleContract({ ...base, challenge: true, challengeLevels: [1, 2], challengeSpacing: 1 })).not.toThrow();
+    expect(() => assembleContract({ ...base, challenge: true, challengeSpacing: 1 })).not.toThrow();
   });
 });

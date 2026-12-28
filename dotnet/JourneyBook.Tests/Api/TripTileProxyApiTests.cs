@@ -22,7 +22,7 @@ public sealed class TripTileProxyFactory : PostgisApiFactory
     {
         base.ConfigureWebHost(builder);
         builder.UseSetting("Tiles:ProxyBaseUrl", "http://api:8080/api/tiles");
-        builder.UseSetting("Tiles:DefaultSource", "usgs-topo");
+        builder.UseSetting("Tiles:DefaultSource", "trip-test-source");
         builder.ConfigureServices(services =>
             services.AddHttpClient<JourneyBook.Application.Trips.ITripService, JourneyBook.Infrastructure.Trips.TripService>()
                 .ConfigurePrimaryHttpMessageHandler(() => Worker));
@@ -51,21 +51,27 @@ public class TripTileProxyApiTests(TripTileProxyFactory factory) : IClassFixture
     public async Task A_basemap_trip_sends_the_proxy_url_source_and_that_source_s_max_zoom_from_the_database()
     {
         var client = factory.CreateClient();
-        var res = await client.PostAsJsonAsync("/api/trips/render", new { trip = "title: T\n", basemap = true });
-        Assert.Equal(HttpStatusCode.Accepted, res.StatusCode);
-
-        int dbMaxZoom;
+        // A source that is not the code's default, with a max zoom that is not the engine's default (16),
+        // so the test fails if either is hard-coded instead of read.
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<JourneyBookDbContext>();
-            dbMaxZoom = await db.TileSources.Where(t => t.Key == "usgs-topo").Select(t => t.MaxZoom).SingleAsync();
+            db.TileSources.Add(new JourneyBook.Domain.Entities.TileSource
+            {
+                Key = "trip-test-source", Provider = "test", SourceUrl = "https://tiles.example/{z}/{x}/{y}.png",
+                Attribution = "test", MaxZoom = 13,
+            });
+            await db.SaveChangesAsync();
         }
+        var res = await client.PostAsJsonAsync("/api/trips/render", new { trip = "title: T\n", basemap = true });
+        Assert.Equal(HttpStatusCode.Accepted, res.StatusCode);
+        const int dbMaxZoom = 13;
         Assert.Equal("/render-trip", factory.Worker.Path);
         using var body = JsonDocument.Parse(factory.Worker.Body!);
         var root = body.RootElement;
         Assert.True(root.GetProperty("basemap").GetBoolean());
         Assert.Equal("http://api:8080/api/tiles", root.GetProperty("tileBaseUrl").GetString());
-        Assert.Equal("usgs-topo", root.GetProperty("tileSourceId").GetString());
+        Assert.Equal("trip-test-source", root.GetProperty("tileSourceId").GetString());
         Assert.Equal(dbMaxZoom, root.GetProperty("tileMaxZoom").GetInt32());
         Assert.StartsWith("trips/trip-", root.GetProperty("outputPath").GetString());
     }

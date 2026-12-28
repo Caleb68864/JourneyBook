@@ -156,10 +156,11 @@ public class ChallengeWireTests
         project.Locations.Add(Location("One", 1));
         project.Locations.Add(Location("Two", 2));
         string? Check(RenderProjectRequest r) => RenderService.ChallengeError(r, project);
-        Assert.Null(Check(new(Tier: 3, Challenge: true, ChallengeLevels: [1, 2, 3], ChallengeSpacing: 3)));
+        Assert.Null(Check(new(Tier: 3, Challenge: true, ChallengeLevels: [1, 2, 3], ChallengeSpacing: 1)));
         Assert.Contains("need the Explorer Challenge", Check(new(Tier: 3, ChallengeLevels: [1, 2])));
         Assert.Contains("need the Explorer Challenge", Check(new(Tier: 3, ChallengeSpacing: 2)));
         Assert.Contains("spacing", Check(new(Tier: 3, Challenge: true, ChallengeSpacing: 4)));
+        Assert.Contains("needs more than 2 locations", Check(new(Tier: 3, Challenge: true, ChallengeSpacing: 2)));
         Assert.Contains("easiest to hardest", Check(new(Tier: 3, Challenge: true, ChallengeLevels: [3, 1])));
         Assert.Contains("at most three", Check(new(Tier: 3, Challenge: true, ChallengeLevels: [1, 1, 2, 3])));
         Assert.Contains("tier 3 or higher", Check(new(Tier: 2, Challenge: true, ChallengeLevels: [1, 3])));

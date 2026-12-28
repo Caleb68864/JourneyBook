@@ -52,23 +52,35 @@ export function simplifyToCount(line: readonly TrackPoint[], count: number): num
 
 /**
  * Waypoints that came with a track, in the order the track passes them: each is placed at its
- * nearest track point (flat-earth distance, longitude wrapped), ties keep file order.
+ * nearest stretch of track (flat-earth distance, longitude wrapped), ties keep file order.
  */
 export function waypointsAlongTrack(track: ParsedTrack): TrackWaypoint[] {
   const line = track.line;
   const lat0 = line.reduce((sum, p) => sum + p.lat, 0) / line.length;
   const kx = Math.cos(lat0 * Math.PI / 180);
+  // Position along the line: segment index plus the fraction along it, so two waypoints between the same
+  // two track points still come out in travel order.
   const nearest = (w: TrackWaypoint): number => {
     let best = 0, bestD = Infinity;
-    for (let i = 0; i < line.length; i++) {
-      const dl = ((w.lng - line[i]!.lng + 180) % 360 + 360) % 360 - 180;
-      const d = (dl * kx) ** 2 + (w.lat - line[i]!.lat) ** 2;
-      if (d < bestD) { bestD = d; best = i; }
+    for (let i = 0; i + 1 < line.length; i++) {
+      const a = line[i]!, b = line[i + 1]!;
+      const wrap = (d: number): number => ((d + 180) % 360 + 360) % 360 - 180;
+      const ax = 0, ay = 0, bx = wrap(b.lng - a.lng) * kx, by = b.lat - a.lat;
+      const px = wrap(w.lng - a.lng) * kx, py = w.lat - a.lat;
+      const len2 = (bx - ax) ** 2 + (by - ay) ** 2;
+      const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, (px * bx + py * by) / len2));
+      const d = (px - t * bx) ** 2 + (py - t * by) ** 2;
+      if (d < bestD - 1e-18) { bestD = d; best = i + t; }
     }
     return best;
   };
   return track.waypoints.map((w, order) => ({ w, order, at: nearest(w) }))
     .sort((a, b) => a.at - b.at || a.order - b.order).map(v => v.w);
+}
+
+/** How many of the track's waypoints carry a name from the file (not the parser's "Waypoint N" stand-in). */
+function namedWaypoints(track: ParsedTrack): number {
+  return track.waypoints.filter((w) => !/^Waypoint \d+$/.test(w.name)).length;
 }
 
 /** Options for {@link pickStops}. */
@@ -90,7 +102,7 @@ export function pickStops(track: ParsedTrack, requestedCount?: number, options: 
     }
     return track.waypoints.map((p, sourceIndex) => ({ name: p.name, lng: p.lng, lat: p.lat, notes: p.desc, sourceIndex }));
   }
-  if (track.waypoints.length >= 2 && !options.ignoreWaypoints) {
+  if (namedWaypoints(track) >= 2 && !options.ignoreWaypoints) {
     // A track with named waypoints: the waypoints are the stops (the person marked them), in the
     // order the track passes them. The track itself is the route line (see trackPath).
     if (track.waypoints.length > MAX_ATLAS_PAGES) {
