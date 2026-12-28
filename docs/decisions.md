@@ -1904,3 +1904,11 @@ Each entry follows this shape:
 - Watch: YAML `\u0000` escapes in a flow or block scalar reach the schema as real NULs, so this check is where they stop.
 - Lint: the pattern carries an `eslint-disable-next-line no-control-regex` because matching control characters is its purpose. Plain-text via labels are covered as well (T71).
 - Commit: PR blitz/hardening-2
+
+## 2026-12-28 — Census matched addresses are cleaned before they are printed
+- Symptom: found in the review of the 12-21 merges: `lookupCensusAddress` returned the geocoder's `matchedAddress` as sent, and `formatCensusMatches` prints it to the terminal. A control sequence (ESC) or a text-direction override from the answer reached the screen, and so did an answer of any length.
+- Fix: `census.ts` replaces control and text-direction characters with spaces, collapses whitespace, caps the text at 200 code points and drops a match whose address is empty after cleaning. T68 fails on the old code.
+- Not reproduced: the MapPackageJobs retention race (old order, old test body, 4,000 runs at load average 50+: 0 failures) and R9 (prompts hold only `L#` labels). The timestamp-first order and the polling test stay.
+- Surfaces: packages/render-cli/src/{census.ts,census.test.ts}, vault/development-roadmap.md, vault/staged-build-roadmap.md
+- Commit: PR blitz/1228-review
+

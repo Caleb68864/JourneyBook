@@ -645,11 +645,10 @@ Goal: implement the [Map Tiers (Learning Curve)](#map-tiers-learning-curve-featu
 > (`loc:<id>`/`lm:<name>`), dropped when their location is deleted, remapped on duplicate, and
 > carried by L-number in exports. The tier, the Azimuth Worksheet switch and landmark legs are
 > saved too (migration `AddProjectRenderChoices`), and saved legs the worksheet leaves out are
-> listed under the legs with the reason and a Delete button.)* **The teaching text stays blocked:** the current TC 3-25.26 (15 Nov 2013)
-> carries "Distribution authorized to U.S. government agencies and their contractors" per
-> every copy found, not a public-release statement, and its official armypubs listing could not
-> be reached to confirm otherwise. Only the superseded FM 3-25.26 (2001) is marked "approved for
-> public release; distribution is unlimited". Using that instead is the owner's call.
+> listed under the legs with the reason and a Delete button.)* **Teaching-text source blocker resolved 2026-11-22:** the owner chose
+> FM 3-25.26 (2001), and the lesson is written in this project's own words with paragraph
+> citations (see the update above and `docs/decisions.md`, "Three-norths teaching text").
+> The restricted current TC edition was not used. Owner accuracy spot-check remains pending.
 > `AtlasDocument.tsx` gates its extra furniture on `page.tier >= 3`, so tier 4 prints
 > as tier 3. `atlas-core/src/model.ts` says so on `MapTier`. `TierPicker.tsx` offers
 > only tiers 1–3, and the engine still accepts `--tier 4` (`render.ts` validates
@@ -841,7 +840,7 @@ Done when:
 
 Follow-ups surfaced by the 2026-09-04 "many special locations" workflow pass (see `docs/decisions.md`, same date). None block the MVP; pick them up when convenient, roughly in this order.
 
-- [ ] **GPX/KML track import — partial.** Core parser, CLI route and waypoint table, and web import path are implemented. Current focused web tests fail for malformed GPX coordinates: `locationImportToCsv` reports no usable content instead of the specified coordinate error, and the UI does not display that coordinate error. **Not verified:** Docker/API integration, a real device GPX/KML export, and a real printed page. Follow-ups: fix malformed-coordinate handling; carry the polyline through the API route path; support GPX waypoints alongside a track; consider non-consecutive stop pairs.
+- [ ] **GPX/KML track import — partial.** Core parser, CLI route and waypoint table, and web import path are implemented. Malformed GPX coordinates now surface the coordinate error through `locationImportToCsv` and the import UI (parser T09, web import tests; checked 2026-12-28, the earlier failing tests no longer fail). Imports over 5 MB are refused before reading (2026-12-21). **Not verified:** Docker/API integration, a real device GPX/KML export, and a real printed page. Follow-ups: fix malformed-coordinate handling; carry the polyline through the API route path; support GPX waypoints alongside a track; consider non-consecutive stop pairs.
 - [x] **Explorer Challenge pages, Levels 1–3.** ✅ 2026-12-07. Challenge prompts, reserved map-page boxes, answer keys, CLI/worker/API option, and saved web project preference are covered by unit, PDF read-back, and web tests. The map-box and panel placements remain unchanged in PDF measurements. **Not verified:** Docker integration, migration on real PostGIS, a real printed page, or a real child's reading/teaching-text spot-check. Level 4 waits for the owner's spot-check of the teaching text. Follow-up: support non-consecutive stop pairs if wanted.
 
 - [x] ~~**Zoom ladders + pins in the backend and web app.**~~ ✅ 2026-09-06. `ImportantLocation.ZoomLevels` (`text[]`, migration `AddLocationZoomLevels`) → DTOs → CSV (`pin`/`color`/`zoom`, the same columns render-cli reads) → `RenderLocationDto` → wire `zoomLevels`, plus a `Cover` flag. Web: a coarse→fine chip picker per location and a "Cover All Locations" toggle. Fixed two pre-existing full-replace bugs found on the way (changing a location's scale wiped its pin; the backup importer wiped notes). Also added `.config/dotnet-tools.json` pinning `dotnet-ef` — the documented migration command did not work on a fresh clone. ⚠️ The 6 new PostGIS integration tests are written but **not yet run** (Docker still down pending reboot); 31 backend tests that do not need Docker pass.
