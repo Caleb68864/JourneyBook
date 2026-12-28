@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, basename } from "node:path";
-import { parseTrackFile, trackPath, trackToLocationCsv, type LngLat } from "@journeybook/atlas-core";
+import { parseTrackFile, trackPath, trackToLocationCsv, type LngLat, type PickStopsOptions } from "@journeybook/atlas-core";
 import { formatUsng } from "@journeybook/map-sources";
 import { loadLocationsFile } from "./locations.js";
 import type { RenderLocation } from "./render.js";
@@ -15,12 +15,12 @@ export interface LoadedTrack {
 }
 
 /** Loads a track through the shared locations validator so imported stops match CSV behavior. */
-export function loadTrack(path: string, stopCount?: number): LoadedTrack {
+export function loadTrack(path: string, stopCount?: number, options?: PickStopsOptions): LoadedTrack {
   let bytes: Buffer;
   try { bytes = readFileSync(path); } catch { throw new Error(`Cannot read the track file: ${basename(path)}.`); }
   if (bytes.byteLength > 5 * 1024 * 1024) throw new Error("That track file is larger than 5 MB.");
   const parsed = parseTrackFile(bytes.toString("utf8"));
-  const csv = trackToLocationCsv(parsed, stopCount);
+  const csv = trackToLocationCsv(parsed, stopCount, options);
   const dir = mkdtempSync(join(tmpdir(), "journeybook-track-"));
   try {
     const csvPath = join(dir, "stops.csv");

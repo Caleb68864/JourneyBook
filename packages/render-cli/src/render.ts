@@ -33,6 +33,7 @@ import {
   worksheetLegsFor,
   geodesicDistanceMeters,
   buildChallenges,
+  challengeSettingsError,
 } from "@journeybook/atlas-core";
 import { renderAtlasPdfToFile, type PageNorths, type RouteOverlay, type LegTable } from "@journeybook/pdf-client";
 import {
@@ -166,6 +167,14 @@ export interface RenderAtlasInput {
   worksheet?: boolean;
   /** Add Explorer Challenge prompts to location pages and an answer key. */
   challenge?: boolean;
+  /**
+   * Several challenge levels in one book (needs `challenge`): the legs are split evenly among these,
+   * easiest first, e.g. `[1, 2, 3]`. Each level must be at most the map tier. Absent: every leg is at
+   * the map tier's level. On the worker's wire.
+   */
+  challengeLevels?: (1 | 2 | 3)[];
+  /** How many stops ahead each challenge question looks (1 to 3; default 1, the next stop). Needs `challenge`. On the worker's wire. */
+  challengeSpacing?: number;
   /**
    * Also add, for each location, legs to up to three of the nearest landmarks on its own page
    * ("from your stop to the water tower"). Needs `landmarks`. Default false.
@@ -467,6 +476,15 @@ function validateInput(input: RenderAtlasInput): void {
   }
   if (input.challenge && input.tier > 3) {
     throw new Error("Invalid challenge: the Explorer Challenge is for levels 1 to 3 (use --tier 1, 2 or 3).");
+  }
+  if (input.challengeLevels !== undefined || input.challengeSpacing !== undefined) {
+    if (!input.challenge) throw new Error("Invalid challenge: challengeLevels and challengeSpacing need challenge.");
+    const problem = challengeSettingsError(input.tier, input.challengeLevels, input.challengeSpacing);
+    if (problem) throw new Error(`Invalid challenge: ${problem}`);
+    const stopCount = (input.locations ?? []).length;
+    if (input.challengeSpacing !== undefined && input.challengeSpacing >= stopCount) {
+      throw new Error(`Invalid challenge: spacing ${input.challengeSpacing} needs more than ${input.challengeSpacing} locations (it has ${stopCount}).`);
+    }
   }
   if (input.challenge) {
     const locationCount = input.locations && input.locations.length > 0 ? input.locations.length : input.center ? 1 : 0;
@@ -996,6 +1014,8 @@ export async function renderAtlas(input: RenderAtlasInput): Promise<RenderAtlasR
         level: input.tier as 1 | 2 | 3,
         pages: buildChallenges(contract, {
           level: input.tier as 1 | 2 | 3,
+          ...(input.challengeLevels ? { levels: input.challengeLevels } : {}),
+          ...(input.challengeSpacing !== undefined ? { spacing: input.challengeSpacing } : {}),
           usngSquare: (point) => {
             try { return usngSquare(point); } catch { return "not available"; }
           },

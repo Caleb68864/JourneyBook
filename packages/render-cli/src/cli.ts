@@ -81,6 +81,7 @@ Geometry (combine freely; at least one of --bbox / --locations / --location):
   --route                     corridor pages (R1…Rn) along the polyline between ≥2 locations
   --track <file.gpx|file.kml> import track points as locations and follow its path
   --track-stops <n>           number of locations sampled from a track (default 10)
+  --ignore-waypoints          with --track: sample stops from the track even when the file names waypoints
   --no-waypoint-table         suppress the track's USNG waypoint table
 
 Options:
@@ -101,6 +102,8 @@ Options:
   --worksheet                 append an azimuth worksheet and answer key (legs between
                               consecutive locations; needs two or more)
   --challenge                 add the Explorer Challenge to each location page, with an answer key (levels 1 to 3)
+  --challenge-levels <list>   several levels in one book, easiest first, none above --tier (e.g. 1,2,3)
+  --challenge-spacing <n>     ask about the stop n ahead (1 to 3; default 1, the next stop)
   --worksheet-landmarks       also add legs from each location to its nearest landmarks
   --worksheet-leg FROM:TO     a hand-picked leg (repeatable; replaces the consecutive list);
                               ends are L1, L2, ... or a landmark's name
@@ -173,6 +176,13 @@ export function collectMultiFlag(args: readonly string[], name: string): string[
     }
   }
   return values;
+}
+
+/** "1,2,3" to the challenge level list; the engine's validation judges the values. */
+function challengeLevelsFlag(value: string | undefined): (1 | 2 | 3)[] {
+  const parts = (value ?? "").split(",").map((part) => part.trim());
+  if (parts.some((part) => !/^\d+$/.test(part))) throw new Error(`--challenge-levels expects numbers like 1,2,3 (got "${value}")`);
+  return parts.map(Number) as (1 | 2 | 3)[];
 }
 
 function parseNumbers(value: string, count: number, label: string): number[] {
@@ -264,7 +274,7 @@ export function inputFromArgs(args: readonly string[]): Omit<RenderAtlasInput, "
     if (!Number.isInteger(stopCount) || stopCount < 2 || stopCount > 50) {
       throw new Error("Stops must be a whole number from 2 to 50.");
     }
-    const track = loadTrack(trackPathArg, explicitStopCount);
+    const track = loadTrack(trackPathArg, explicitStopCount, { ignoreWaypoints: flags.has("ignore-waypoints") });
     locations.push(...track.locations);
     trackWaypoints = track.waypoints;
     importedPath = track.path;
@@ -385,6 +395,8 @@ export function inputFromArgs(args: readonly string[]): Omit<RenderAtlasInput, "
     ...(valueOf(flags, "declination-date") ? { declinationDate: valueOf(flags, "declination-date") } : {}),
     ...(flags.has("worksheet") ? { worksheet: true } : {}),
     ...(flags.has("challenge") ? { challenge: true } : {}),
+    ...(flags.has("challenge-levels") ? { challengeLevels: challengeLevelsFlag(flags.get("challenge-levels")) } : {}),
+    ...(flags.has("challenge-spacing") ? { challengeSpacing: Number(flags.get("challenge-spacing")) } : {}),
     ...(flags.has("worksheet-landmarks") ? { worksheetLandmarks: true } : {}),
     ...(collectMultiFlag(args, "worksheet-leg").length > 0
       ? {

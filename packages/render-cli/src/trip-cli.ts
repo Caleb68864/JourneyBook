@@ -98,7 +98,9 @@ export function prepareTripFile(trip: TripFile, options: TripPrepareOptions = {}
   const input: Omit<RenderAtlasInput, "outputPath"> = {
     mode: "location", locations, scalePresetId: atlas.contract.scale.id, tier: atlas.tier, title: trip.title,
     prebuilt: { contract: titledContract, locations, polyline: atlas.polyline }, routeOnAllPages: true, landmarks: atlas.markers,
-    challenge: trip.challenge, locatorInset: trip.locatorInset, overview: true, tableOfContents: true,
+    challenge: trip.challenge, locatorInset: trip.locatorInset,
+    ...(trip.challenge && trip.challengeLevels ? { challengeLevels: trip.challengeLevels as (1 | 2 | 3)[] } : {}),
+    ...(trip.challenge && trip.challengeSpacing !== undefined ? { challengeSpacing: trip.challengeSpacing } : {}), overview: true, tableOfContents: true,
     legTable: { title: TRIP_LEG_TABLE_TITLE, note: TRIP_LEG_NOTE, rows: tripLegRows(atlas) },
     ...(explorerName ? { explorerName } : {}), ...(atlasDate ? { atlasDate } : {}),
     ...(options.basemap ? { basemap: true } : {}),

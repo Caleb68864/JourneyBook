@@ -65,4 +65,14 @@ describe("render-worker challenge wire field", () => {
     await vi.waitFor(() => expect(renderAtlasMock).toHaveBeenCalled());
     expect(renderAtlasMock.mock.calls.at(-1)?.[0]).not.toHaveProperty("challenge");
   });
+
+  it("T04: forwards challengeLevels and challengeSpacing, and refuses out-of-range values", async () => {
+    const ok = await app.inject({ method: "POST", url: "/render", payload: { ...payload, locations: [...payload.locations, { center: { lng: -96.66, lat: 40.8 }, label: "L3" }], tier: 3, challenge: true, challengeLevels: [1, 2, 3], challengeSpacing: 2 } });
+    expect(ok.statusCode).toBe(202);
+    await vi.waitFor(() => expect(renderAtlasMock.mock.calls.at(-1)?.[0]).toMatchObject({ challengeLevels: [1, 2, 3], challengeSpacing: 2 }));
+    for (const bad of [{ challengeLevels: [4] }, { challengeLevels: [1, 1, 2, 3] }, { challengeSpacing: 0 }, { challengeSpacing: 4 }, { challengeSpacing: 1.5 }, { challengeSpacing: 2 }]) {
+      const response = await app.inject({ method: "POST", url: "/render", payload: { ...payload, challenge: true, ...bad } });
+      expect(response.statusCode).toBe(400);
+    }
+  });
 });

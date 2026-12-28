@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mapBoxOf, measurePdfPages } from "@journeybook/pdf-client";
 import { inputFromArgs, runCli } from "./cli.js";
-import { assembleContract, renderAtlas } from "./render.js";
+import { assembleContract, renderAtlas, type RenderAtlasInput } from "./render.js";
 
 const fixture = new URL("../../../data/fixtures/tracks/three-point.gpx", import.meta.url).pathname;
 const csvBody = "name,lng,lat\nRidge 1,-96.70,40.80\nRidge 2,-96.68,40.81\nRidge 3,-96.66,40.80\n";
@@ -192,5 +192,28 @@ describe("render --challenge", () => {
       const inputPages = measurePdfPages(readFileSync(inputOutput));
       expect(inputPages).toEqual(cliPages);
     } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+});
+
+describe("challenge levels and spacing flags", () => {
+  it("T30: --challenge-levels and --challenge-spacing reach the engine input", () => {
+    const dir = mkdtempSync(join(tmpdir(), "jb-challenge-levels-"));
+    try {
+      const csv = join(dir, "stops.csv");
+      writeFileSync(csv, csvBody);
+      const input = inputFromArgs(["--locations", csv, "--scale", "1-50000", "--tier", "3", "--challenge", "--challenge-levels", "1,2,3", "--challenge-spacing", "2"]);
+      expect(input.challengeLevels).toEqual([1, 2, 3]);
+      expect(input.challengeSpacing).toBe(2);
+      expect(() => inputFromArgs(["--locations", csv, "--scale", "1-50000", "--challenge-levels", "one"])).toThrow(/expects numbers/);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+  it("T31: the engine refuses levels without challenge, above the tier, or a bad spacing", () => {
+    const base = { ...inputFromArgs(["--location", "-96.7,40.8", "--location", "-96.68,40.81", "--tier", "2", "--scale", "usgs-7-5-min"]), outputPath: "" } satisfies RenderAtlasInput;
+    expect(() => assembleContract({ ...base, challengeLevels: [1] })).toThrow("Invalid challenge: challengeLevels and challengeSpacing need challenge.");
+    expect(() => assembleContract({ ...base, challenge: true, challengeLevels: [1, 3] })).toThrow(/needs a map of tier 3/);
+    expect(() => assembleContract({ ...base, challenge: true, challengeSpacing: 4 })).toThrow(/spacing/);
+    expect(() => assembleContract({ ...base, challenge: true, challengeSpacing: 2 })).toThrow("needs more than 2 locations (it has 2)");
+    expect(() => assembleContract({ ...base, challenge: true, challengeLevels: [1, 2], challengeSpacing: 1 })).not.toThrow();
+    expect(() => assembleContract({ ...base, challenge: true, challengeSpacing: 1 })).not.toThrow();
   });
 });

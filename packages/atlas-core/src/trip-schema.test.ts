@@ -51,3 +51,23 @@ describe("trip text bounds", () => {
     }
   });
 });
+
+describe("trip challenge ramp and spacing", () => {
+  const base = { title: "T", route: ["A", "B"], places: [{ name: "A", lat: 1, lon: 1 }, { name: "B", lat: 2, lon: 2 }] };
+  it("T74: ramp ramps up to the tier and spacing is carried; levels keep their old meaning", () => {
+    const t = validateTrip({ ...base, tier: 3, kids: { challenges: true, ramp: true, spacing: 2 } });
+    expect([t.challengeLevels, t.challengeSpacing]).toEqual([[1, 2, 3], 2]);
+    expect(validateTrip({ ...base, tier: 2, kids: { challenges: true, ramp: true } }).challengeLevels).toEqual([1, 2]);
+    expect(validateTrip({ ...base, tier: 1, kids: { challenges: true, ramp: true } }).challengeLevels).toBeUndefined();
+    // Existing files: levels only choose the tier, whatever their order or length, and never ramp.
+    const old = validateTrip({ ...base, kids: { challenges: true, levels: [1, 2, 3] } });
+    expect([old.tier, old.challengeLevels, old.challengeSpacing]).toEqual([3, undefined, undefined]);
+    expect(() => validateTrip({ ...base, tier: 3, kids: { levels: [3, 1, 2, 3] } })).not.toThrow();
+  });
+  it("T75: spacing is 1 to 3 and ramp and spacing need challenges", () => {
+    expect(() => validateTrip({ ...base, kids: { challenges: true, spacing: 4 } })).toThrow(/spacing must be 1, 2 or 3/);
+    expect(() => validateTrip({ ...base, kids: { spacing: 2 } })).toThrow(/spacing needs challenges: true/);
+    expect(() => validateTrip({ ...base, kids: { ramp: true } })).toThrow(/ramp needs challenges: true/);
+    expect(() => validateTrip({ ...base, kids: { challenges: true, ramp: "yes" } })).toThrow(/ramp must be true or false/);
+  });
+});

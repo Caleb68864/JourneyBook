@@ -19,8 +19,8 @@ describe("parseTrackFile", () => {
     expect(parseTrackFile(track(`<trk><trkseg>${point("1")} ${point("2")}</trkseg></trk><rte><rtept lat="20" lon="20"/></rte>`)).line[0]).toEqual({lng:0,lat:1});
   });
   it("T04: joins GPX track segments in order", () => { expect(parseTrackFile(track(`<trk><trkseg>${point("1","1")} ${point("2","2")}</trkseg><trkseg>${point("3","3")} ${point("4","4")}</trkseg></trk>`)).line).toEqual([{lng:1,lat:1},{lng:2,lat:2},{lng:3,lat:3},{lng:4,lat:4}]); });
-  it("T05: retains track waypoints and warns that they are ignored as stops", () => {
-    const p=parseTrackFile(track(`<trk><trkseg>${point("1")} ${point("2")}</trkseg></trk><wpt lat="3" lon="4"/><wpt lat="5" lon="6"/>`)); expect(p.kind).toBe("track"); expect(p.waypoints).toHaveLength(2); expect(p.warnings).toEqual(["Ignored 2 waypoint(s): the track is used for the stops."]);
+  it("T05: keeps the waypoints that come with a track", () => {
+    const p=parseTrackFile(track(`<trk><trkseg>${point("1")} ${point("2")}</trkseg></trk><wpt lat="3" lon="4"/><wpt lat="5" lon="6"/>`)); expect(p.kind).toBe("track"); expect(p.waypoints).toHaveLength(2); expect(p.warnings).toEqual([]);
     expect(() => parseTrackFile(track(`<trk><trkseg>${point("1")} ${point("2")}</trkseg></trk><wpt lat="bad" lon=""/>`))).not.toThrow();
   });
   it("T06: parses multiline LineString, gx Track and prefixed KML", () => {

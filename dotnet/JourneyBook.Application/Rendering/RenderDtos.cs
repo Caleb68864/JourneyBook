@@ -55,7 +55,11 @@ public record RenderProjectRequest(
     // Explorer Challenge pages (camelCase `challenge`, sent only when on); levels 1 to 3 only.
     bool Challenge = false,
     // An imported track's line for the route pages to follow (needs Route). Per request, not saved.
-    IReadOnlyList<RenderPointDto>? RoutePath = null);
+    IReadOnlyList<RenderPointDto>? RoutePath = null,
+    // Several challenge levels in one book (easiest first, at most three, none above the tier) and
+    // how many stops ahead each question looks (1 to 3). Both need Challenge; see RenderService.ChallengeError.
+    IReadOnlyList<int>? ChallengeLevels = null,
+    int? ChallengeSpacing = null);
 
 /// <summary>
 /// Render-accepted response (202): the record id, its status at the moment of
@@ -191,7 +195,9 @@ public record RenderWorkerRequest(
     // The line route pages follow and the route overlay draws, instead of straight lines
     // between stops (camelCase `routePath` on the wire, sent only when set). Used only with
     // Route; see RenderService.RoutePathError.
-    IReadOnlyList<RenderPointDto>? RoutePath = null);
+    IReadOnlyList<RenderPointDto>? RoutePath = null,
+    IReadOnlyList<int>? ChallengeLevels = null,
+    int? ChallengeSpacing = null);
 
 /// <summary>One point of a route path, WGS84. Named like the web's and the location DTOs' `lng`/`lat`.</summary>
 public record RenderPointDto(double Lng, double Lat);

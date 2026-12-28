@@ -205,7 +205,9 @@ public class RenderService(
             WorksheetLandmarks: request.WorksheetLandmarks,
             WorksheetLegs: request.WorksheetLegs,
             Challenge: request.Challenge,
-            RoutePath: request.RoutePath);
+            RoutePath: request.RoutePath,
+            ChallengeLevels: request.ChallengeLevels,
+            ChallengeSpacing: request.ChallengeSpacing);
 
         // 5. Register the cancel channel BEFORE queueing, so there is no window in
         //    which an accepted render cannot be cancelled. A job can wait behind
@@ -332,7 +334,23 @@ public class RenderService(
     /// <summary>Checks the level and stop-count limits before accepting a challenge render.</summary>
     public static string? ChallengeError(RenderProjectRequest request, Domain.Entities.Project project)
     {
-        if (!request.Challenge) return null;
+        if (!request.Challenge)
+            return request.ChallengeLevels is { Count: > 0 } || request.ChallengeSpacing is not null
+                ? "Challenge levels and spacing need the Explorer Challenge to be on."
+                : null;
+        if (request.ChallengeSpacing is { } spacing && (spacing < 1 || spacing > 3))
+            return "Challenge spacing must be a whole number from 1 to 3.";
+        if (request.ChallengeSpacing is { } reach && project.Locations.Count <= reach)
+            return $"Challenge spacing {reach} needs more than {reach} locations.";
+        if (request.ChallengeLevels is { } levels)
+        {
+            if (levels.Count > 3 || levels.Any(l => l < 1 || l > 3))
+                return "Challenge levels must be a list of at most three values from 1 to 3.";
+            for (var i = 1; i < levels.Count; i++)
+                if (levels[i] < levels[i - 1]) return "Challenge levels must run from easiest to hardest.";
+            if (levels.Count > 0 && levels.Max() > request.Tier)
+                return $"A level {levels.Max()} challenge needs a map of tier {levels.Max()} or higher.";
+        }
         if (request.Tier == 4)
             return "The Explorer Challenge is for levels 1 to 3: use tier 1, 2 or 3.";
         if (project.Locations.Count < 2)

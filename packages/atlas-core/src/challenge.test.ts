@@ -3,7 +3,7 @@ import { buildLocationPage } from "./grid.js";
 import { LETTER_PORTRAIT } from "./page.js";
 import { SCALE_PRESETS } from "./index.js";
 import type { AtlasContract, LngLat } from "./model.js";
-import { buildChallenges, challengeStops, compassPoint, distanceAnswer } from "./challenge.js";
+import { buildChallenges, challengeSettingsError, challengeStops, compassPoint, distanceAnswer, levelForLeg } from "./challenge.js";
 
 const scale = SCALE_PRESETS.find((preset) => preset.id === "usgs-7-5-min")!;
 const contractFor = (ids = ["L1", "L2", "L3"]): AtlasContract => ({
@@ -31,7 +31,8 @@ describe("Explorer Challenge", () => {
 
   it("T02: level 3 reproduces the worked-example tasks", () => {
     const results = buildChallenges(contractFor(), options(3));
-    expect(results).toEqual([
+    expect(results.every((r) => r.level === 3)).toBe(true);
+    expect(results.map(({ level: _level, ...rest }) => rest)).toEqual([
       { from: "L1", to: "L2", pageIds: ["L1"], tasks: [
         { kind: "grid-square", prompt: "Which grid square is L2 in? Read right, then up, and write the four numbers.", answer: "14T PL 9520" },
         { kind: "direction", prompt: "Stand at L1. Which way is L2? Pick one of the eight: north, northeast, east, southeast, south, southwest, west or northwest.", answer: "northeast" },
@@ -118,5 +119,39 @@ describe("Explorer Challenge", () => {
     const source = readFileSync(new URL("./challenge.ts", import.meta.url), "utf8");
     expect(source).not.toMatch(/from\s+["']mgrs["']/);
     expect(source).not.toMatch(/from\s+["']\.\/index\.js["']/);
+  });
+});
+
+describe("Explorer Challenge: spacing and several levels", () => {
+  const stopPage = (n: number, lng: number) => ({ id: `L${n}`, bbox: [lng - 0.01, 40.79, lng + 0.01, 40.81] as [number, number, number, number], orientation: "portrait" as const, tier: 3 as const, scale: SCALE_PRESETS[0]!, neighbors: {} });
+  const five = { pages: [1, 2, 3, 4, 5].map((n) => stopPage(n, -96.7 + n * 0.02)), scale: SCALE_PRESETS[0]! } as unknown as AtlasContract;
+  const base = { level: 1 as const, usngSquare: () => "14T PL 9520" };
+
+  it("T20: spacing 2 asks about the stop after next and leaves the last two without a question", () => {
+    const legs = buildChallenges(five, { ...base, spacing: 2 });
+    expect(legs.map((l) => `${l.from}>${l.to}`)).toEqual(["L1>L3", "L2>L4", "L3>L5"]);
+    expect(legs[0]!.tasks[1]!.prompt).toContain("Stand at L1. Which way is L3?");
+    expect(buildChallenges(five, base).map((l) => `${l.from}>${l.to}`)).toEqual(["L1>L2", "L2>L3", "L3>L4", "L4>L5"]);
+  });
+
+  it("T21: several levels split the legs evenly, easiest first, and each leg's tasks follow its own level", () => {
+    const legs = buildChallenges(five, { ...base, levels: [1, 2, 3] });
+    expect(legs.map((l) => l.level)).toEqual([1, 1, 2, 3]);
+    expect(legs.map((l) => l.tasks.length)).toEqual([2, 2, 3, 3]);
+    expect(legs[3]!.tasks[0]!.prompt).toContain("Which grid square is L5 in?");
+    expect(legs[0]!.tasks[0]!.prompt).toContain("Which page of the atlas shows L2?");
+    expect(buildChallenges(five, { ...base, level: 2 }).every((l) => l.level === 2)).toBe(true);
+    expect(levelForLeg(0, 0, { level: 2, levels: [] })).toBe(2);
+  });
+
+  it("T22: settings are checked: range, order, at most the map tier, spacing 1 to 3", () => {
+    expect(challengeSettingsError(3, [1, 2, 3], 2)).toBeNull();
+    expect(challengeSettingsError(3, undefined, undefined)).toBeNull();
+    expect(challengeSettingsError(2, [1, 3])).toMatch(/level 3 challenge needs a map of tier 3/);
+    expect(challengeSettingsError(3, [3, 1])).toMatch(/easiest to hardest/);
+    expect(challengeSettingsError(3, [0])).toMatch(/at most three values from 1 to 3/);
+    expect(challengeSettingsError(3, [1, 1, 2, 3])).toMatch(/at most three/);
+    expect(challengeSettingsError(3, undefined, 4)).toMatch(/spacing/);
+    expect(challengeSettingsError(3, undefined, 1.5)).toMatch(/spacing/);
   });
 });

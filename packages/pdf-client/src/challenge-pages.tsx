@@ -38,8 +38,11 @@ export function ChallengeBox({ challenge }: { challenge: PageChallenge }) {
 }
 
 /** Appends the challenge answers after every other atlas appendix. */
-export function ChallengeAnswerKeyPages({ title, level, pages }: { title: string; level: 1 | 2 | 3; pages: PageChallenge[] }) {
+export function ChallengeAnswerKeyPages({ title, pages }: { title: string; level: 1 | 2 | 3; pages: PageChallenge[] }) {
   const pagesPerSheet = 8;
+  // Several levels in one book: say which level each leg is, and explain the grid only if a leg needs it.
+  const mixed = new Set(pages.map((challenge) => challenge.level)).size > 1;
+  const anyGrid = pages.some((challenge) => challenge.level === 3);
   const sheets = Array.from({ length: Math.ceil(pages.length / pagesPerSheet) }, (_, index) =>
     pages.slice(index * pagesPerSheet, (index + 1) * pagesPerSheet),
   );
@@ -54,10 +57,10 @@ export function ChallengeAnswerKeyPages({ title, level, pages }: { title: string
             </View>
             <Text style={styles.heading}>{CHALLENGE_KEY_TITLE}</Text>
             <Text style={styles.intro}>Check your answers here. Directions and distances only need to be close.</Text>
-            {level === 3 ? <Text style={styles.intro}>A grid square is named by the numbers where the lines cross: right first, then up.</Text> : null}
+            {anyGrid ? <Text style={styles.intro}>A grid square is named by the numbers where the lines cross: right first, then up.</Text> : null}
             {sheet.map((challenge, pageIndex) => (
               <View key={`${challenge.from}-${challenge.to}-${pageIndex}`} style={styles.block} wrap={false}>
-                <Text style={styles.leg}>{`From ${challenge.from} to ${challenge.to}`}</Text>
+                <Text style={styles.leg}>{`From ${challenge.from} to ${challenge.to}${mixed ? ` (level ${challenge.level})` : ""}`}</Text>
                 {challenge.tasks.map((task, index) => (
                   <Text key={`${task.kind}-${index}`} style={styles.answer}>{`${index + 1}. ${task.answer}`}</Text>
                 ))}

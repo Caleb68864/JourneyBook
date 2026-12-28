@@ -74,6 +74,10 @@ export interface RenderOptionsState {
   worksheetLegs: { from: string; to: string }[];
   /** Explorer Challenge questions and answer key, available at levels 1 to 3. */
   challenge: boolean;
+  /** With the challenge at tier 2 or 3: ramp the levels in one book, level 1 up to the tier, easiest first. Held per visit. */
+  challengeRamp?: boolean;
+  /** With the challenge: ask about the stop this many ahead (1 to 3). Held per visit; 1 = the next stop. */
+  challengeSpacing?: number;
   /**
    * An imported track's line for the route pages to follow, or null for straight lines between
    * stops. Held by the editor for the session, never saved; sent only with `route`.
@@ -125,6 +129,8 @@ export interface RenderRequestBody {
   worksheetLandmarks?: true;
   worksheetLegs?: { from: string; to: string }[];
   challenge?: true;
+  challengeLevels?: (1 | 2 | 3)[];
+  challengeSpacing?: number;
   routePath?: { lng: number; lat: number }[];
 }
 
@@ -170,6 +176,10 @@ export function toRenderRequestBody(state: RenderOptionsState): RenderRequestBod
     ...(state.worksheet && state.worksheetLandmarks ? { worksheetLandmarks: true as const } : {}),
     ...(state.worksheet && state.worksheetLegs.length > 0 ? { worksheetLegs: state.worksheetLegs } : {}),
     ...(state.challenge && state.tier <= 3 ? { challenge: true as const } : {}),
+    ...(state.challenge && state.tier >= 2 && state.tier <= 3 && state.challengeRamp
+      ? { challengeLevels: (state.tier === 3 ? [1, 2, 3] : [1, 2]) as (1 | 2 | 3)[] } : {}),
+    ...(state.challenge && state.tier <= 3 && state.challengeSpacing !== undefined && state.challengeSpacing > 1
+      ? { challengeSpacing: state.challengeSpacing } : {}),
     // A path without Route would only be refused by the API, so it travels with Route.
     ...(state.route && state.routePath && state.routePath.length >= 2 ? { routePath: state.routePath } : {}),
   };

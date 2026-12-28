@@ -74,6 +74,9 @@ export function ProjectEditorPage({ projectId, onBack }: ProjectEditorPageProps)
   const [locatorInset, setLocatorInset] = useState(false);
   const [worksheet, setWorksheet] = useState(false);
   const [challenge, setChallenge] = useState(false);
+  // Per visit, not saved: ramp the challenge levels in one book, and how far ahead the questions look.
+  const [challengeRamp, setChallengeRamp] = useState(false);
+  const [challengeSpacing, setChallengeSpacing] = useState(1);
   const [worksheetLandmarks, setWorksheetLandmarks] = useState(false);
   const [worksheetLegs, setWorksheetLegs] = useState<{ from: string; to: string }[]>([]);
   // The project's landmarks, for the hand-picked legs' ends; fetched once the worksheet is on.
@@ -866,6 +869,29 @@ export function ProjectEditorPage({ projectId, onBack }: ProjectEditorPageProps)
                   <span className="font-mono text-[10px] text-bark-500">Adds three questions to each map page, and an answer key at the end. Levels 1 to 3.</span>
                 </span>
               </label>
+              {challenge && tier <= 3 ? (
+                <div className="mb-3 ml-6 flex flex-col gap-2">
+                  {tier >= 2 ? (
+                    <label className="flex items-center gap-2">
+                      <input type="checkbox" checked={challengeRamp} onChange={(e) => setChallengeRamp(e.target.checked)} className="accent-forest-700" />
+                      <span className="font-mono text-[10px] text-bark-600">Start easy and get harder (levels 1 to {tier} in one book)</span>
+                    </label>
+                  ) : null}
+                  <label className="flex items-center gap-2">
+                    <span className="font-mono text-[10px] text-bark-600">Ask about the stop</span>
+                    <select
+                      aria-label="Challenge question reach"
+                      value={Math.min(challengeSpacing, Math.max(1, locations.length - 1))}
+                      onChange={(e) => setChallengeSpacing(Number(e.target.value))}
+                      className="rounded border border-bark-300 bg-white px-1 font-mono text-[10px]"
+                    >
+                      <option value={1}>next</option>
+                      <option value={2}>two ahead</option>
+                      <option value={3}>three ahead</option>
+                    </select>
+                  </label>
+                </div>
+              ) : null}
               <label className="mb-3 flex items-start gap-2">
                 <input
                   type="checkbox"
@@ -1048,6 +1074,8 @@ export function ProjectEditorPage({ projectId, onBack }: ProjectEditorPageProps)
                   locatorInset,
                   worksheet: tier === 4 && worksheet,
                   challenge,
+                  challengeRamp,
+                  challengeSpacing: Math.min(challengeSpacing, Math.max(1, locations.length - 1)),
                   worksheetLandmarks: includeLandmarks && worksheetLandmarks,
                   worksheetLegs: wireLegs,
                   routePath: followTrack ? trackLine : null,
