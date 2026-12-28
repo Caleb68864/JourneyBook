@@ -193,8 +193,8 @@ public record RenderWorkerRequest(
     // Route; see RenderService.RoutePathError.
     IReadOnlyList<RenderPointDto>? RoutePath = null);
 
-/// <summary>One point of a route path, WGS84.</summary>
-public record RenderPointDto(double Longitude, double Latitude);
+/// <summary>One point of a route path, WGS84. Named like the web's and the location DTOs' `lng`/`lat`.</summary>
+public record RenderPointDto(double Lng, double Lat);
 
 /// <summary>A hand-picked worksheet leg: each end a location ("L2") or a landmark's name.</summary>
 public record RenderWorksheetLegDto(string From, string To);

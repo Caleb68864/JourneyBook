@@ -189,7 +189,7 @@ public class HttpRenderWorkerClient(HttpClient http, RenderWorkerPollOptions? po
 
         // Only with Route on, and only a usable line: the engine ignores it otherwise.
         var routePath = request is { Route: true, RoutePath.Count: >= 2 }
-            ? request.RoutePath.Select(p => new WorkerCenter(p.Longitude, p.Latitude)).ToArray()
+            ? request.RoutePath.Select(p => new WorkerCenter(p.Lng, p.Lat)).ToArray()
             : null;
 
         // Extent-driven (bbox grid) is the base when an extent exists; the

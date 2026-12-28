@@ -322,8 +322,8 @@ public class RenderService(
         if (path.Count > MaxRoutePathPoints) return $"A route path has at most {MaxRoutePathPoints} points (got {path.Count}).";
         foreach (var p in path)
         {
-            if (!double.IsFinite(p.Longitude) || !double.IsFinite(p.Latitude)
-                || p.Longitude < -180 || p.Longitude > 180 || p.Latitude < -90 || p.Latitude > 90)
+            if (!double.IsFinite(p.Lng) || !double.IsFinite(p.Lat)
+                || p.Lng < -180 || p.Lng > 180 || p.Lat < -90 || p.Lat > 90)
                 return "Every route path point needs a longitude from -180 to 180 and a latitude from -90 to 90.";
         }
         return null;

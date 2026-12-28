@@ -480,6 +480,8 @@ export function ProjectEditorPage({ projectId, onBack }: ProjectEditorPageProps)
     try {
       await api.locations.delete(id);
       setLocations((l) => l.filter((x) => x.id !== id));
+      // The held line belongs to the stops that import made; with one gone it no longer matches them.
+      setTrackLine(null);
     } catch (err) {
       // Don't drop it from the UI if the server delete failed.
       setError(err instanceof Error ? err.message : "Failed to delete location.");
@@ -840,7 +842,7 @@ export function ProjectEditorPage({ projectId, onBack }: ProjectEditorPageProps)
                     </span>
                     <span className="font-mono text-[10px] text-bark-500">
                       Corridor pages and the route line follow the {trackLine.length}-point line of the track you imported
-                      instead of straight lines between stops. Kept until you leave this page.
+                      instead of straight lines between stops. Kept until you delete a location or leave this page.
                     </span>
                   </span>
                 </label>

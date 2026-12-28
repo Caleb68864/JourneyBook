@@ -406,5 +406,24 @@ describe("ProjectEditorPage follows an imported track", () => {
     expect(seen.generate.at(-1)!.options).toMatchObject({ route: true, routePath: [{ lng: -96.7, lat: 40.8 }, { lng: -96.68, lat: 40.81 }, { lng: -96.66, lat: 40.8 }] });
     fireEvent.click(follow);
     expect(seen.generate.at(-1)!.options.routePath).toBeNull();
+    fireEvent.click(follow);
+    expect(seen.generate.at(-1)!.options.routePath).toBeTruthy();
+
+  });
+
+  it("[BEHAVIORAL] deleting a location drops the held line", async () => {
+    vi.spyOn(api.locations, "list").mockResolvedValue([
+      { id: "a", projectId: "p1", name: "Capitol", lng: -96.7, lat: 40.81, label: "L1" },
+    ] as never);
+    vi.spyOn(api.locations, "import").mockResolvedValue({ imported: 3, locations: [] } as never);
+    vi.spyOn(api.locations, "delete").mockResolvedValue(undefined as never);
+    await renderEditor();
+    const gpx = '<gpx><trk><trkseg><trkpt lat="40.80" lon="-96.70"/><trkpt lat="40.81" lon="-96.68"/></trkseg></trk></gpx>';
+    const file = new File([gpx], "ridge.gpx");
+    Object.defineProperty(file, "text", { value: async () => gpx });
+    fireEvent.change(screen.getByLabelText(/import csv, json, gpx or kml/i), { target: { files: [file] } });
+    await screen.findByRole("checkbox", { name: /follow the imported track/i });
+    fireEvent.click(screen.getByRole("button", { name: "Remove Capitol" }));
+    await waitFor(() => expect(screen.queryByRole("checkbox", { name: /follow the imported track/i })).toBeNull());
   });
 });

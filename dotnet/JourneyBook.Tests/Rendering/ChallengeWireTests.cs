@@ -94,6 +94,17 @@ public class ChallengeWireTests
     }
 
     [Fact]
+    public void T10_the_webs_lng_lat_json_binds_to_the_request()
+    {
+        // The editor posts `{ "lng", "lat" }`; the endpoint reads with the web defaults.
+        var json = """{"route":true,"routePath":[{"lng":-96.7,"lat":40.8},{"lng":-96.66,"lat":40.82}]}""";
+        var request = JsonSerializer.Deserialize<RenderProjectRequest>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        Assert.Equal(-96.7, request.RoutePath![0].Lng);
+        Assert.Equal(40.82, request.RoutePath[1].Lat);
+        Assert.Null(RenderService.RoutePathError(request));
+    }
+
+    [Fact]
     public void T09_route_path_validation()
     {
         var ok = new[] { new RenderPointDto(-96.7, 40.8), new RenderPointDto(-96.66, 40.82) };

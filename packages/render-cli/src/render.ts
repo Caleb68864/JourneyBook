@@ -455,7 +455,8 @@ function validateInput(input: RenderAtlasInput): void {
     }
   }
   if (input.routePath !== undefined) {
-    if (!Array.isArray(input.routePath) || input.routePath.length > MAX_ROUTE_PATH_POINTS) {
+    if (!Array.isArray(input.routePath)) throw new Error("Invalid routePath: must be a list of points.");
+    if (input.routePath.length > MAX_ROUTE_PATH_POINTS) {
       throw new Error(`Invalid routePath: at most ${MAX_ROUTE_PATH_POINTS} points.`);
     }
     for (const p of input.routePath) {
