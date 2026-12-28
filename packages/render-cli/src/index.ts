@@ -25,6 +25,8 @@ export {
   type RenderPlanPage,
   type PrebuiltAtlas,
 } from "./render.js";
+export { parseTripDocument, prepareTripFile, tripPlanText, MAX_TRIP_FILE_BYTES, type PreparedTrip, type TripPrepareOptions } from "./trip-cli.js";
+export { loadPlaces, type PlaceRecord } from "./places.js";
 export { loadLocationsFile, parseLocationsCsv, parseLocationsJson } from "./locations.js";
 export {
   tileBaseUrlError,

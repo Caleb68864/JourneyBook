@@ -235,7 +235,7 @@ function isInputError(err: unknown): boolean {
  * rather than re-derived from a message two processes downstream. A cancel is
  * decided by type, not by text, which is the case that kept being misreported.
  */
-function classify(err: unknown): JobErrorKind {
+export function classify(err: unknown): JobErrorKind {
   if (err instanceof RenderCancelledError) return "cancelled";
   if (isInputError(err)) return "input";
   if (isUpstreamError(err)) return "upstream";

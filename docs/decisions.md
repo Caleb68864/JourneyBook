@@ -1921,3 +1921,12 @@ Each entry follows this shape:
 - Commit: PR blitz/1228-polyline
 
 - Review fix (independent reviewer): the API point type was `Longitude`/`Latitude` while the editor posts `lng`/`lat`, so every point bound as (0, 0) and passed validation; it is `Lng`/`Lat` now, with a binding test and an integration test through the real endpoint. The engine's "not a list" error text was also wrong.
+
+## 2026-12-28 — Trip atlases on the worker wire (`POST /trip-plan`, `POST /render-trip`)
+- Gap: the trip atlas (`journeybook trip`) was command-line only; the roadmap's "web/API wiring (trip model, worker wire, editor)" had nothing under it. This is the worker wire; the API and the editor follow in their own PRs.
+- Change: `trip-cli.ts` splits `prepareTrip` into `parseTripDocument` (text to a validated trip, 1 MB cap), `prepareTripFile` (trip plus options to the plan and renderer input) and `tripPlanText`; the command line and the worker both go through them, so a trip means the same thing on both. The worker's `trip-route.ts` takes the trip as text (YAML or JSON): `/trip-plan` answers the dry-run (title, tier, pages, plan text, notes, warnings) and renders nothing; `/render-trip` runs the same plan as a job on the shared job store (progress, cancel and `GET /jobs/:id` unchanged). Output path confinement, the tile URL check and unknown-field refusal match `/render`.
+- Decided by agent (owner may revisit): the trip travels as the YAML/JSON text, not a parsed object, so there is a single parser and validator; towns resolve from the repository's places list when the worker has it, otherwise every place needs lat and lon (the validator says which). No Census lookup over HTTP: that sends address text to a third party and stays an explicit command-line opt-in (`trip-lookup --census`).
+- Evidence: `services/render-worker/src/trip-route.test.ts` T01-T06; the 12 `trip-cli` tests still pass through the split.
+- Surfaces: packages/render-cli/src/{trip-cli,index}.ts, services/render-worker/src/{trip-route,server,render-route}.ts
+- Commit: PR blitz/1228-trip
+

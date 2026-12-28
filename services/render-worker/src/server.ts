@@ -3,6 +3,7 @@ import Fastify from "fastify";
 import { parseTileBaseUrlAllowlist } from "@journeybook/render-cli";
 import { renderRoute } from "./render-route.js";
 import { packageRoute } from "./package-route.js";
+import { tripRoute } from "./trip-route.js";
 import { JobStore } from "./jobs.js";
 
 const parsedPort = Number.parseInt(process.env["PORT"] ?? "8090", 10);
@@ -50,6 +51,14 @@ app.get("/health", async (_req, _reply) => {
 });
 
 await app.register(renderRoute, {
+  generatedDir: GENERATED_DIR,
+  ...(TILE_CACHE_DIR ? { cacheDir: TILE_CACHE_DIR } : {}),
+  tileBaseUrlAllowlist: TILE_BASE_URL_ALLOWLIST,
+  jobs,
+  maxActiveJobs: MAX_ACTIVE_JOBS,
+});
+
+await app.register(tripRoute, {
   generatedDir: GENERATED_DIR,
   ...(TILE_CACHE_DIR ? { cacheDir: TILE_CACHE_DIR } : {}),
   tileBaseUrlAllowlist: TILE_BASE_URL_ALLOWLIST,
