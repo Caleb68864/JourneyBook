@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import Fastify, { type FastifyInstance } from "fastify";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,7 +22,11 @@ const jobs = new JobStore();
 
 beforeAll(async () => {
   generatedDir = mkdtempSync(join(tmpdir(), "jb-trip-worker-"));
-  renderAtlasMock.mockResolvedValue({ pageCount: 7, attribution: "", deliveredDpi: null, tileCoverage: null });
+  // Like the engine: the PDF exists at the path it was given.
+  renderAtlasMock.mockImplementation(async (input: { outputPath: string }) => {
+    writeFileSync(input.outputPath, "%PDF");
+    return { pageCount: 7, attribution: "", deliveredDpi: null, tileCoverage: null };
+  });
   app = Fastify({ bodyLimit: 64 * 1024 });
   await app.register(tripRoute, { generatedDir, jobs });
   await app.ready();
@@ -74,7 +78,7 @@ describe("render-worker trip routes", () => {
     const input = renderAtlasMock.mock.calls.at(-1)![0];
     expect(input.prebuilt.contract.pages.length).toBeGreaterThan(0);
     expect(input).toMatchObject({ explorerName: "Ada", routeOnAllPages: true });
-    expect(input.outputPath).toBe(join(generatedDir, "trips", "trip-1.pdf"));
+    expect(input.outputPath).toBe(join(generatedDir, "trips", "trip-1.pdf.part"));
   });
 
   it("T05: /render-trip confines the output path and refuses a bad tile URL", async () => {
@@ -113,5 +117,31 @@ describe("render-worker trip routes", () => {
     expect(res.statusCode).toBe(400);
     expect(res.json().error.length).toBeLessThan(5000);
     expect(res.json().error).toMatch(/and \d+ more/);
+  });
+
+  it("T09: the PDF appears under its final name only when whole, and a failed render leaves no file", async () => {
+    const ok = await app.inject({ method: "POST", url: "/render-trip", payload: { trip: fixture, outputPath: "trips/whole.pdf" } });
+    await vi.waitFor(() => expect(jobs.get(ok.json().jobId)?.state).toBe("completed"));
+    expect(existsSync(join(generatedDir, "trips", "whole.pdf"))).toBe(true);
+    expect(existsSync(join(generatedDir, "trips", "whole.pdf.part"))).toBe(false);
+
+    renderAtlasMock.mockImplementationOnce(async (input: { outputPath: string }) => {
+      writeFileSync(input.outputPath, "%PD");
+      throw new Error("Invalid halfway");
+    });
+    const bad = await app.inject({ method: "POST", url: "/render-trip", payload: { trip: fixture, outputPath: "trips/broken.pdf" } });
+    await vi.waitFor(() => expect(jobs.get(bad.json().jobId)?.state).toBe("failed"));
+    expect(existsSync(join(generatedDir, "trips", "broken.pdf"))).toBe(false);
+    expect(existsSync(join(generatedDir, "trips", "broken.pdf.part"))).toBe(false);
+  });
+
+  it("T10: trips leave one worker slot for project renders", async () => {
+    const busy = new JobStore();
+    const small = Fastify();
+    await small.register(tripRoute, { generatedDir, jobs: busy, maxActiveJobs: 2 });
+    busy.create(); // one render running: a trip may not take the last slot
+    const res = await small.inject({ method: "POST", url: "/render-trip", payload: { trip: fixture, outputPath: "trips/slot.pdf" } });
+    expect(res.statusCode).toBe(429);
+    await small.close();
   });
 });

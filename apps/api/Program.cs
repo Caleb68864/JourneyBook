@@ -117,6 +117,7 @@ app.MapGeocodeEndpoints();
 app.MapTileSourceEndpoints();
 app.MapGeneratedPdfEndpoints();
 app.MapRenderEndpoints();
+app.MapTripEndpoints();
 app.MapTileEndpoints();
 app.MapMapPackageEndpoints();
 

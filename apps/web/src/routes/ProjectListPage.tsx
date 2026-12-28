@@ -6,9 +6,11 @@ import { MapPackagesPanel } from "../components/MapPackagesPanel";
 
 interface ProjectListPageProps {
   onOpen: (projectId: string) => void;
+  /** Opens the trip atlas page; the button is absent without it. */
+  onOpenTrip?: () => void;
 }
 
-export function ProjectListPage({ onOpen }: ProjectListPageProps) {
+export function ProjectListPage({ onOpen, onOpenTrip }: ProjectListPageProps) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -144,6 +146,15 @@ export function ProjectListPage({ onOpen }: ProjectListPageProps) {
               Import
               <input type="file" accept=".json,application/json" onChange={(e) => void handleImport(e)} className="sr-only" />
             </label>
+            {onOpenTrip && (
+              <button
+                type="button"
+                onClick={onOpenTrip}
+                className="border border-bark-400 px-3 py-2 font-mono text-xs uppercase tracking-widest text-bark-600 hover:bg-parchment-300"
+              >
+                Trip Atlas
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowForm((v) => !v)}

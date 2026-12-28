@@ -123,6 +123,14 @@ public static class DependencyInjection
 
         services.AddScoped<IRenderService, RenderService>();
 
+        // Trip atlases: the worker's /trip-plan and /render-trip. The same long deadline as a render
+        // (a trip render is a render); /trip-plan answers in milliseconds.
+        services.AddHttpClient<JourneyBook.Application.Trips.ITripService, JourneyBook.Infrastructure.Trips.TripService>(http =>
+        {
+            http.BaseAddress = new Uri(workerBaseUrl);
+            http.Timeout = TimeSpan.FromSeconds(workerTimeout);
+        });
+
         // --- Offline packages (Stage 7): made by the worker, registered here ----
         services.AddHttpClient<IPackageWorkerClient, HttpPackageWorkerClient>(http =>
         {
