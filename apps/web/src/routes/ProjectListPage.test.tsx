@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { ProjectListPage } from "./ProjectListPage";
 
 afterEach(() => {
@@ -27,5 +27,15 @@ describe("ProjectListPage", () => {
 
     expect(await screen.findByRole("heading", { name: /offline map packages/i })).toBeTruthy();
     expect(await screen.findByText("ne/lincoln.pmtiles")).toBeTruthy();
+  });
+
+  it("[BEHAVIORAL] offers the trip atlas page only when the app can open it", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("[]", { status: 200, headers: { "Content-Type": "application/json" } })));
+    const open = vi.fn();
+    const { rerender } = render(<ProjectListPage onOpen={() => {}} />);
+    expect(screen.queryByRole("button", { name: "Trip Atlas" })).toBeNull();
+    rerender(<ProjectListPage onOpen={() => {}} onOpenTrip={open} />);
+    fireEvent.click(screen.getByRole("button", { name: "Trip Atlas" }));
+    expect(open).toHaveBeenCalledTimes(1);
   });
 });
