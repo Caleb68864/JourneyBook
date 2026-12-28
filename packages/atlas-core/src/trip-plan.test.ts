@@ -34,3 +34,19 @@ describe("trip atlas plan",()=>{
  it("T14: keeps the existing page ids for a route without revisits",()=>{expect(ids(buildTripAtlas(three()))).toEqual(["L1a","L1b","R1","R2","L2","R3","L3","L4"]);});
  it("T15: has one contract page per emitted id for a revisit",()=>{const x=buildTripAtlas(variant(["Aurora NE","Hampton NE","Aurora NE"],[{label:"200 Sample Ln, Testville",near:"Aurora NE",lat:40.95,lon:-97.8}]));expect(x.contract.pages).toHaveLength(ids(x).length);expect(new Set(ids(x)).size).toBe(x.contract.pages.length);});
 });
+
+describe("trip plan bounds", () => {
+  const pair = (a: { lat: number; lon: number }, b: { lat: number; lon: number }, extra: Record<string, unknown> = {}) => resolveTrip(validateTrip({
+    title: "Far", tier: 2, route: ["A", "B"],
+    places: [{ name: "A", ...a }, { name: "B", ...b }], scales: { corridor: "usgs-7-5-min" }, ...extra,
+  }));
+  it("T70: refuses a leg too long for 200 pages before sampling it", () => {
+    const start = Date.now();
+    expect(() => buildTripAtlas(pair({ lat: 80, lon: 0 }, { lat: -80, lon: 0 }))).toThrow(/too long|200-page/);
+    expect(Date.now() - start).toBeLessThan(10_000);
+  });
+  it("T71: stops adding corridor pages the moment the 200-page limit is passed", () => {
+    // 1,500 km at 1:24,000 is far more than 200 pages.
+    expect(() => buildTripAtlas(pair({ lat: 40, lon: -100 }, { lat: 40, lon: -83 }))).toThrow(/200-page limit/);
+  });
+});

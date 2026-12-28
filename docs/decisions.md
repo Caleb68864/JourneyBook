@@ -1929,4 +1929,5 @@ Each entry follows this shape:
 - Evidence: `services/render-worker/src/trip-route.test.ts` T01-T06; the 12 `trip-cli` tests still pass through the split.
 - Surfaces: packages/render-cli/src/{trip-cli,index}.ts, services/render-worker/src/{trip-route,server,render-route}.ts
 - Commit: PR blitz/1228-trip
+- Review fixes (independent reviewer): (1) `buildTripAtlas` sampled every leg synchronously with no bound, so a pole-to-pole leg could hold the worker for minutes and the page cap was only checked afterwards: a leg over 40,000 samples (10,000 km) is refused before sampling, and corridor pages stop at the 200-page limit as they are added (T70, T71; the command line gains the same bound). (2) `explorer`, `date` and a leg's `distance` in a trip file had no length limit; they are 80 characters like the other text (T72). (3) A `TypeError` or `RangeError` while planning is a 500 now, not a 400 with its message. (4) The places list is read once, and a list of validation problems is cut to the first 20 with a count (T73), so a 1 MB trip cannot draw a 15 MB reply.
 

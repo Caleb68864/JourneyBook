@@ -24,7 +24,7 @@ beforeAll(async () => {
   generatedDir = mkdtempSync(join(tmpdir(), "jb-trip-worker-"));
   renderAtlasMock.mockResolvedValue({ pageCount: 7, attribution: "", deliveredDpi: null, tileCoverage: null });
   app = Fastify({ bodyLimit: 64 * 1024 });
-  await app.register(tripRoute, { generatedDir, jobs, placesPath: undefined });
+  await app.register(tripRoute, { generatedDir, jobs });
   await app.ready();
 });
 
@@ -54,7 +54,11 @@ describe("render-worker trip routes", () => {
     expect(garbage.json().error).toMatch(/not valid JSON/);
   });
 
-  it("T03: a body past 1 MB or with an unknown field is refused", async () => {
+  it("T03: a trip past 1 MB (in bytes, not characters) or with an unknown field is refused", async () => {
+    // 600,000 two-byte characters: under the schema's 1,048,576-character cap, over 1 MB in UTF-8.
+    const wide = await app.inject({ method: "POST", url: "/trip-plan", payload: { trip: `title: ${"é".repeat(600_000)}\n` } });
+    expect(wide.statusCode).toBe(400);
+    expect(wide.json().error).toMatch(/larger than 1 MB/);
     const big = await app.inject({ method: "POST", url: "/trip-plan", payload: { trip: "x".repeat(1_048_577) } });
     expect(big.statusCode).toBe(400);
     const extra = await app.inject({ method: "POST", url: "/trip-plan", payload: { trip: fixture, outputPath: "x.pdf" } });
@@ -88,5 +92,26 @@ describe("render-worker trip routes", () => {
     expect(res.statusCode).toBe(202);
     await vi.waitFor(() => expect(jobs.get(res.json().jobId)?.state).toBe("failed"));
     expect(jobs.get(res.json().jobId)).toMatchObject({ errorKind: "input" });
+  });
+
+  it("T07: a leg too long for any 200-page atlas is refused quickly, not sampled for minutes", async () => {
+    const trip = [
+      "title: Pole to pole", "tier: 2", "route: [North, South]",
+      "places:", "  - { name: North, lat: 80, lon: 0 }", "  - { name: South, lat: -80, lon: 0 }",
+      "scales: { corridor: usgs-7-5-min }",
+    ].join("\n");
+    const start = Date.now();
+    const res = await app.inject({ method: "POST", url: "/trip-plan", payload: { trip } });
+    expect(res.statusCode, res.body).toBe(400);
+    expect(res.json().error).toMatch(/too long|200-page/);
+    expect(Date.now() - start).toBeLessThan(10_000);
+  });
+
+  it("T08: a long list of problems is cut short in the reply", async () => {
+    const places = Array.from({ length: 5000 }, (_, i) => `  - { name: "P${i}", lat: 1, lon: 1 }`).join("\n");
+    const res = await app.inject({ method: "POST", url: "/trip-plan", payload: { trip: `title: x\nroute: [A, B]\nplaces:\n${places}\n` } });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.length).toBeLessThan(5000);
+    expect(res.json().error).toMatch(/and \d+ more/);
   });
 });

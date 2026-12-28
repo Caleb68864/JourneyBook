@@ -90,6 +90,14 @@ export async function tripRoute(app: FastifyInstance, opts: TripWorkerOptions): 
   const jobs = opts.jobs ?? new JobStore();
   const maxActiveJobs = opts.maxActiveJobs ?? 4;
 
+  // The places list is read once, on first use, not on every request.
+  let places: ReturnType<typeof loadPlaces> | undefined;
+  let placesRead = false;
+  function placesList(): ReturnType<typeof loadPlaces> {
+    if (!placesRead) { places = loadPlaces(opts.placesPath); placesRead = true; }
+    return places;
+  }
+
   function prepare(body: TripBody): PreparedTrip {
     let trip;
     try {
@@ -98,7 +106,7 @@ export async function tripRoute(app: FastifyInstance, opts: TripWorkerOptions): 
       throw new TripInputError(err instanceof Error ? err.message : String(err));
     }
     const options: TripPrepareOptions = {
-      places: loadPlaces(opts.placesPath),
+      places: placesList(),
       ...(body.explorer ? { explorer: body.explorer } : {}),
       ...(body.date ? { date: body.date } : {}),
       ...(body.basemap ? { basemap: true } : {}),
@@ -109,8 +117,10 @@ export async function tripRoute(app: FastifyInstance, opts: TripWorkerOptions): 
     try {
       return prepareTripFile(trip, options);
     } catch (err) {
-      // resolveTrip/buildTripAtlas name what is wrong with the trip ("Unknown place", "too many pages").
-      throw new TripInputError(err instanceof Error ? err.message : String(err));
+      // resolveTrip/buildTripAtlas name what is wrong with the trip ("Unknown place", "too many pages")
+      // in plain Errors. A TypeError or RangeError is a fault in this process, not in the trip.
+      if (err instanceof TypeError || err instanceof RangeError || !(err instanceof Error)) throw err;
+      throw new TripInputError(err.message);
     }
   }
 
