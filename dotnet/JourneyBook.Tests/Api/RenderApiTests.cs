@@ -222,6 +222,29 @@ public class RenderApiTests(RenderApiFactory factory) : IClassFixture<RenderApiF
         Assert.Equal(["Fourth", "Second", "Third", "First"], sent!.Locations.Select(l => l.Label));
     }
 
+    /// <summary>The path the editor posts (`lng`/`lat`) reaches the worker with its coordinates.</summary>
+    [Fact]
+    public async Task A_route_path_posted_as_web_json_reaches_the_worker_with_its_coordinates()
+    {
+        var post = await _client.PostAsJsonAsync("/api/projects", new CreateProjectRequest("Route Path", "usgs-7-5-min"));
+        var projectId = (await post.Content.ReadFromJsonAsync<ProjectResponse>())!.Id;
+        foreach (var (name, lng) in new[] { ("A", -96.70), ("B", -96.66) })
+            Assert.Equal(HttpStatusCode.Created, (await _client.PostAsJsonAsync($"/api/projects/{projectId}/locations", new CreateLocationRequest(name, lng, 40.81))).StatusCode);
+        factory.FakeClient.ShouldFail = false;
+
+        var json = """{"tier":1,"route":true,"routePath":[{"lng":-96.7,"lat":40.8},{"lng":-96.68,"lat":40.85},{"lng":-96.66,"lat":40.8}]}""";
+        var resp = await _client.PostAsync($"/api/projects/{projectId}/render", new StringContent(json, System.Text.Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.Accepted, resp.StatusCode);
+        var body = await resp.Content.ReadFromJsonAsync<RenderProjectResponse>();
+        await PollUntilTerminalAsync(body!.GeneratedPdfId);
+        Assert.True(factory.FakeClient.Requests.TryGetValue($"atlas-{body.GeneratedPdfId:N}.pdf", out var sent));
+        Assert.Equal([(-96.7, 40.8), (-96.68, 40.85), (-96.66, 40.8)], sent!.RoutePath!.Select(p => (p.Lng, p.Lat)));
+
+        // Without Route the same path is a 400, not a silent no-op.
+        var bad = await _client.PostAsync($"/api/projects/{projectId}/render", new StringContent(json.Replace("\"route\":true", "\"route\":false"), System.Text.Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+    }
+
     /// <summary>
     /// Worksheet requests the worker would refuse are refused here, before the Pending record:
     /// a 400 on the POST, not a Failed job after the 202.

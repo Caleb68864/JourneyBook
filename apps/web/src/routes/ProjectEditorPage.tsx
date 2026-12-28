@@ -52,6 +52,10 @@ export function ProjectEditorPage({ projectId, onBack }: ProjectEditorPageProps)
   // corridor (R#) pages alongside the location (L#) pages. Carried in the render
   // request body, like tier.
   const [route, setRoute] = useState(false);
+  // The line of the last track imported this visit, and whether the route pages follow it.
+  // Kept in memory only (Decided by agent, owner may revisit: saving it needs a migration).
+  const [trackLine, setTrackLine] = useState<LngLat[] | null>(null);
+  const [followTrack, setFollowTrack] = useState(true);
   // Cover extent: only meaningful with no saved extent, since an extent already
   // defines the grid (the engine ignores cover in that case).
   const [cover, setCover] = useState(false);
@@ -476,6 +480,8 @@ export function ProjectEditorPage({ projectId, onBack }: ProjectEditorPageProps)
     try {
       await api.locations.delete(id);
       setLocations((l) => l.filter((x) => x.id !== id));
+      // The held line belongs to the stops that import made; with one gone it no longer matches them.
+      setTrackLine(null);
     } catch (err) {
       // Don't drop it from the UI if the server delete failed.
       setError(err instanceof Error ? err.message : "Failed to delete location.");
@@ -768,6 +774,7 @@ export function ProjectEditorPage({ projectId, onBack }: ProjectEditorPageProps)
                 onSetPin={handleSetLocationPin}
                 onSetZoomLevels={handleSetLocationZoomLevels}
                 onImport={handleImportCsv}
+                onTrackPath={setTrackLine}
                 onStartDrop={() => setDrawMode("location")}
               />
             </section>
@@ -820,6 +827,26 @@ export function ProjectEditorPage({ projectId, onBack }: ProjectEditorPageProps)
                   </span>
                 </span>
               </label>
+              {trackLine && (
+                <label className="mb-3 ml-6 flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    checked={followTrack}
+                    disabled={!route}
+                    onChange={(e) => setFollowTrack(e.target.checked)}
+                    className="mt-0.5 accent-forest-700"
+                  />
+                  <span className="flex flex-col gap-0.5">
+                    <span className="font-mono text-[11px] uppercase tracking-widest text-bark-600">
+                      Follow the imported track
+                    </span>
+                    <span className="font-mono text-[10px] text-bark-500">
+                      Corridor pages and the route line follow the {trackLine.length}-point line of the track you imported
+                      instead of straight lines between stops. Kept until you delete a location or leave this page.
+                    </span>
+                  </span>
+                </label>
+              )}
               <label className="mb-3 flex items-start gap-2">
                 <input
                   type="checkbox"
@@ -1023,6 +1050,7 @@ export function ProjectEditorPage({ projectId, onBack }: ProjectEditorPageProps)
                   challenge,
                   worksheetLandmarks: includeLandmarks && worksheetLandmarks,
                   worksheetLegs: wireLegs,
+                  routePath: followTrack ? trackLine : null,
                 } satisfies RenderOptionsState}
                 disabled={!hasGeometry || savedOverLimit}
               />

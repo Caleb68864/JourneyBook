@@ -9,7 +9,7 @@
  * cannot be imported here because it is the Node side of the render path.
  */
 
-import { looksLikeTrackFile, parseTrackFile, pickStops, trackToLocationCsv } from "@journeybook/atlas-core";
+import { looksLikeTrackFile, parseTrackFile, pickStops, trackPath, trackToLocationCsv, type LngLat } from "@journeybook/atlas-core";
 
 const CSV_HEADER = "name,lng,lat,notes,scale,pin,color,zoom";
 
@@ -25,6 +25,16 @@ export function locationImportNotes(text: string, options?: { trackStops?: numbe
   const track = parseTrackFile(text);
   pickStops(track, options?.trackStops); // adds the "stops requested" warning to track.warnings
   return track.warnings;
+}
+
+/**
+ * The track's line, thinned to at most 200 points like the command line's, for the route pages to
+ * follow; null for a file that is not a track or has fewer than two points.
+ */
+export function locationImportRoutePath(text: string): LngLat[] | null {
+  if (!looksLikeTrackFile(text)) return null;
+  const path = trackPath(parseTrackFile(text));
+  return path.length >= 2 ? path : null;
 }
 
 type Loose = Record<string, unknown>;

@@ -119,7 +119,11 @@ export interface RenderAtlasInput {
    * `locations` centres and appended after the L# pages. Requires ≥2 locations.
    */
   route?: boolean;
-  /** Ordered imported track path used for corridor tiling when it has at least two points. */
+  /**
+   * Ordered path (an imported track's line) the corridor pages follow and the route overlay
+   * draws, instead of straight lines between the stops. Used only with `route`, and only when
+   * it has at least two points; at most {@link MAX_ROUTE_PATH_POINTS}. On the worker's wire.
+   */
   routePath?: LngLat[];
   /** Include a USNG table after the map pages; defaults to false. */
   waypointTable?: boolean;
@@ -263,7 +267,10 @@ export interface PrebuiltAtlas {
  * Named here rather than in the worker so there is one statement of it, next to
  * the interface it qualifies. The parity test reads this list.
  */
-export const NON_WIRE_INPUT_FIELDS: readonly string[] = ["onProgress", "signal", "cacheDir", "routePath", "trackWaypoints", "waypointTable", "prebuilt", "legTable", "routeOnAllPages"];
+/** Longest route path the engine, the worker and the API accept. */
+export const MAX_ROUTE_PATH_POINTS = 5000;
+
+export const NON_WIRE_INPUT_FIELDS: readonly string[] = ["onProgress", "signal", "cacheDir", "trackWaypoints", "waypointTable", "prebuilt", "legTable", "routeOnAllPages"];
 
 /** Where a render has got to. `page` is 0-based-exclusive: pages finished so far. */
 export interface RenderProgress {
@@ -444,6 +451,17 @@ function validateInput(input: RenderAtlasInput): void {
             `Invalid worksheet leg end "${end}": not a location (L1–L${locationCount}) or a landmark's name.`,
           );
         }
+      }
+    }
+  }
+  if (input.routePath !== undefined) {
+    if (!Array.isArray(input.routePath)) throw new Error("Invalid routePath: must be a list of points.");
+    if (input.routePath.length > MAX_ROUTE_PATH_POINTS) {
+      throw new Error(`Invalid routePath: at most ${MAX_ROUTE_PATH_POINTS} points.`);
+    }
+    for (const p of input.routePath) {
+      if (!p || !Number.isFinite(p.lng) || !Number.isFinite(p.lat) || p.lng < -180 || p.lng > 180 || p.lat < -90 || p.lat > 90) {
+        throw new Error("Invalid routePath: every point needs a lng from -180 to 180 and a lat from -90 to 90.");
       }
     }
   }

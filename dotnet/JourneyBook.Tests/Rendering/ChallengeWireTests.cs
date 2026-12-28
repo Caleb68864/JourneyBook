@@ -72,6 +72,54 @@ public class ChallengeWireTests
         Assert.Null(RenderService.ChallengeError(new RenderProjectRequest(Tier: 2, Challenge: true), project));
     }
 
+    [Fact]
+    public async Task T08_route_path_is_camel_case_sent_only_with_route_and_two_points()
+    {
+        var path = new[] { new RenderPointDto(-96.7, 40.8), new RenderPointDto(-96.66, 40.82) };
+        foreach (var (route, points, expected) in new[] { (true, path, true), (false, path, false), (true, path[..1], false), (true, (RenderPointDto[]?)null, false) })
+        {
+            var handler = new CaptureHandler();
+            using var http = new HttpClient(handler) { BaseAddress = new Uri("http://render-worker:8090") };
+            var client = new HttpRenderWorkerClient(http, new RenderWorkerPollOptions(TimeSpan.FromMilliseconds(1)));
+            await client.RenderAsync(Request() with { Route = route, RoutePath = points });
+            using var json = JsonDocument.Parse(handler.Body!);
+            Assert.Equal(expected, json.RootElement.TryGetProperty("routePath", out var value));
+            if (expected)
+            {
+                Assert.Equal(2, value.GetArrayLength());
+                Assert.Equal(-96.7, value[0].GetProperty("lng").GetDouble());
+                Assert.Equal(40.82, value[1].GetProperty("lat").GetDouble());
+            }
+        }
+    }
+
+    [Fact]
+    public void T10_the_webs_lng_lat_json_binds_to_the_request()
+    {
+        // The editor posts `{ "lng", "lat" }`; the endpoint reads with the web defaults.
+        var json = """{"route":true,"routePath":[{"lng":-96.7,"lat":40.8},{"lng":-96.66,"lat":40.82}]}""";
+        var request = JsonSerializer.Deserialize<RenderProjectRequest>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        Assert.Equal(-96.7, request.RoutePath![0].Lng);
+        Assert.Equal(40.82, request.RoutePath[1].Lat);
+        Assert.Null(RenderService.RoutePathError(request));
+    }
+
+    [Fact]
+    public void T09_route_path_validation()
+    {
+        var ok = new[] { new RenderPointDto(-96.7, 40.8), new RenderPointDto(-96.66, 40.82) };
+        Assert.Null(RenderService.RoutePathError(new RenderProjectRequest(Route: true)));
+        Assert.Null(RenderService.RoutePathError(new RenderProjectRequest(Route: true, RoutePath: ok)));
+        Assert.Contains("needs Route on", RenderService.RoutePathError(new RenderProjectRequest(RoutePath: ok)));
+        Assert.Contains("at least two", RenderService.RoutePathError(new RenderProjectRequest(Route: true, RoutePath: ok[..1])));
+        Assert.Contains("at most 5000", RenderService.RoutePathError(new RenderProjectRequest(Route: true,
+            RoutePath: Enumerable.Range(0, 5001).Select(i => new RenderPointDto(-96, 40)).ToArray())));
+        Assert.Contains("longitude", RenderService.RoutePathError(new RenderProjectRequest(Route: true,
+            RoutePath: [ok[0], new RenderPointDto(181, 40)])));
+        Assert.Contains("latitude", RenderService.RoutePathError(new RenderProjectRequest(Route: true,
+            RoutePath: [ok[0], new RenderPointDto(-96, double.NaN)])));
+    }
+
     private static ImportantLocation Location(string name, int number) => new()
     {
         Name = name,

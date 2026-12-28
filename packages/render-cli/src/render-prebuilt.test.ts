@@ -120,9 +120,10 @@ describe("prebuilt atlas rendering", () => {
   });
 
   it("T07: records all non-wire input fields, including the prebuilt additions", () => {
-    for (const name of ["onProgress", "signal", "cacheDir", "routePath", "trackWaypoints", "waypointTable", "prebuilt", "legTable", "routeOnAllPages"]) {
+    for (const name of ["onProgress", "signal", "cacheDir", "trackWaypoints", "waypointTable", "prebuilt", "legTable", "routeOnAllPages"]) {
       expect(NON_WIRE_INPUT_FIELDS).toContain(name);
     }
+    expect(NON_WIRE_INPUT_FIELDS).not.toContain("routePath"); // on the worker wire since 2026-12-28
   });
 
   it("T08: keeps the printed map box fixed with the leg table on and off", async () => {
@@ -144,5 +145,17 @@ describe("prebuilt atlas rendering", () => {
       expect(withTable.width).toBeCloseTo(without.width, 3);
       expect(withTable.height).toBeCloseTo(without.height, 3);
     } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+});
+
+describe("routePath validation", () => {
+  const base = () => input({ route: true });
+  it("refuses an over-long path and an out-of-range point; accepts a normal one", () => {
+    expect(() => assembleContract({ ...base(), routePath: Array.from({ length: 5001 }, () => ({ lng: -96, lat: 40 })) }))
+      .toThrow("Invalid routePath: at most 5000 points.");
+    expect(() => assembleContract({ ...base(), routePath: [{ lng: -96, lat: 40 }, { lng: 181, lat: 40 }] }))
+      .toThrow("Invalid routePath: every point needs");
+    expect(() => assembleContract({ ...base(), routePath: [{ lng: -96, lat: 40 }, { lng: -96, lat: Number.NaN }] }))
+      .toThrow("Invalid routePath: every point needs");
   });
 });

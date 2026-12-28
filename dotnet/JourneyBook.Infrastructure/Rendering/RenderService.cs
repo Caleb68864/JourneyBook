@@ -77,6 +77,9 @@ public class RenderService(
         if (ChallengeError(request, project) is { } challengeError)
             return new RenderServiceResult(RenderOutcome.InvalidParameters, Error: challengeError);
 
+        if (RoutePathError(request) is { } routePathError)
+            return new RenderServiceResult(RenderOutcome.InvalidParameters, Error: routePathError);
+
         var grid = project.PageGrid;
         var scalePresetId = grid?.ScalePresetId ?? "usgs-7-5-min";
         var orientation = grid?.Orientation.ToString() ?? "Portrait";
@@ -201,7 +204,8 @@ public class RenderService(
             Worksheet: request.Worksheet,
             WorksheetLandmarks: request.WorksheetLandmarks,
             WorksheetLegs: request.WorksheetLegs,
-            Challenge: request.Challenge);
+            Challenge: request.Challenge,
+            RoutePath: request.RoutePath);
 
         // 5. Register the cancel channel BEFORE queueing, so there is no window in
         //    which an accepted render cannot be cancelled. A job can wait behind
@@ -298,6 +302,29 @@ public class RenderService(
                         : $"Worksheet leg end \"{e}\" names a landmark, but landmarks are not included in this render.";
                 }
             }
+        }
+        return null;
+    }
+
+    /// <summary>Longest route path, as the worker's schema and the engine allow.</summary>
+    public const int MaxRoutePathPoints = 5000;
+
+    /// <summary>
+    /// Why a route path cannot be honoured, or null: it follows the Route flag (a path without
+    /// Route would be silently ignored), has at least two points, at most
+    /// <see cref="MaxRoutePathPoints"/>, and every point is a real WGS84 coordinate.
+    /// </summary>
+    public static string? RoutePathError(RenderProjectRequest request)
+    {
+        if (request.RoutePath is not { } path) return null;
+        if (!request.Route) return "A route path needs Route on: it is the line the route pages follow.";
+        if (path.Count < 2) return "A route path needs at least two points.";
+        if (path.Count > MaxRoutePathPoints) return $"A route path has at most {MaxRoutePathPoints} points (got {path.Count}).";
+        foreach (var p in path)
+        {
+            if (!double.IsFinite(p.Lng) || !double.IsFinite(p.Lat)
+                || p.Lng < -180 || p.Lng > 180 || p.Lat < -90 || p.Lat > 90)
+                return "Every route path point needs a longitude from -180 to 180 and a latitude from -90 to 90.";
         }
         return null;
     }
