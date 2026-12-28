@@ -9,6 +9,8 @@ export const TRIP_SAMPLE_METERS = 250;
 export const TRIP_COVER_REACH = 0.8;
 export const TRIP_COVER_INSET = 0.05;
 export const MAX_TRIP_STOP_PAGES = 30;
+/** Most points one leg is sampled at (10,000 km at the sample spacing); more cannot fit in 200 pages. */
+export const MAX_TRIP_SAMPLES = 40000;
 export interface TripStopPlan { number: number; label: string; kind: TripStopKind; center: LngLat; pageIds: string[]; near?: string }
 export interface TripLegPlan {
   id: string;
@@ -46,6 +48,9 @@ function samplePath(path: LngLat[]): Sample[] {
     const start = projector.forward(a); const end = projector.forward(b); const length = Math.hypot(end[0] - start[0], end[1] - start[1]);
     if (length === 0) continue;
     const count = Math.max(1, Math.ceil(length / TRIP_SAMPLE_METERS));
+    // A leg longer than any 200-page atlas could cover is refused before it is sampled: the sampling
+    // is synchronous, and a pole-to-pole leg would otherwise hold the process for minutes.
+    if (!Number.isFinite(length) || result.length + count > MAX_TRIP_SAMPLES) throw new Error("Invalid request: a leg is too long for a 200-page atlas. Use closer stops or a coarser scale.");
     for (let k = 0; k < count; k++) { const t = k / count; result.push({ point: projector.inverse([start[0] + (end[0] - start[0]) * t, start[1] + (end[1] - start[1]) * t]), along: along + length * t }); }
     along += length;
   }
@@ -82,7 +87,7 @@ export function buildTripAtlas(trip: ResolvedTrip, page: PageSpec = LETTER_PORTR
   const legs:InternalLeg[]=[]; let corridorSequence=0;
   const makeLeg=(id:string,kind:"route"|"approach",from:string,to:string,fromAt:LngLat,toAt:LngLat,roads:string[],via:typeof trip.legs[number]["via"],scaleId:string,distance?:string):InternalLeg=>{
     const path=uniquePath([fromAt,...via.flatMap(v=>v.at?[v.at]:[]),toAt]); const distanceMeters=pathLength(path); const newPages:AtlasPage[]=[];const pageIds:string[]=[];const ss=preset(scaleId);const fp=groundFootprintMeters(ss,page);const reach=TRIP_COVER_REACH*Math.min(fp.widthMeters/2,fp.heightMeters/2);
-    for(const sample of samplePath(path)){let found=placed.find(p=>p.page.scale!.ratio<=ss.ratio&&contains(p.page.bbox,sample.point,TRIP_COVER_INSET));if(!found){const center=pointAt(path,Math.min(distanceMeters,sample.along+reach));const p:AtlasPage={id:`@R${++corridorSequence}`,bbox:pageBBoxAround(center,fp.widthMeters/2,fp.heightMeters/2),orientation:page.orientation,tier:trip.tier,scale:ss,neighbors:{}};found={page:p,stop:false};placed.push(found);newPages.push(p);}if(!pageIds.includes(found.page.id))pageIds.push(found.page.id);}
+    for(const sample of samplePath(path)){let found=placed.find(p=>p.page.scale!.ratio<=ss.ratio&&contains(p.page.bbox,sample.point,TRIP_COVER_INSET));if(!found){const center=pointAt(path,Math.min(distanceMeters,sample.along+reach));const p:AtlasPage={id:`@R${++corridorSequence}`,bbox:pageBBoxAround(center,fp.widthMeters/2,fp.heightMeters/2),orientation:page.orientation,tier:trip.tier,scale:ss,neighbors:{}};found={page:p,stop:false};placed.push(found);newPages.push(p);if(placed.length>MAX_ATLAS_PAGES)throw new Error(`Invalid request: this trip atlas produces more than ${MAX_ATLAS_PAGES} pages, exceeding the 200-page limit. Use fewer stops or a coarser scale.`);}if(!pageIds.includes(found.page.id))pageIds.push(found.page.id);}
     return{id,kind,from,to,roads:[...roads],via:via.map(v=>({...v,...(v.at?{at:{...v.at}}:{})})),path,pageIds,newPageIds:newPages.map(p=>p.id),distanceMeters,...(distance===undefined?{}:{distance}),newPages};
   };
   trip.legs.forEach((leg,i)=>legs.push(makeLeg(String(i+1),"route",leg.from,leg.to,byName.get(leg.from)!.at,byName.get(leg.to)!.at,leg.roads,leg.via,trip.scales.corridor,leg.distance)));

@@ -33,3 +33,21 @@ describe("trip schema",()=>{
   expect(()=>validateTrip({...good,legs:[{from:"A",to:"B",via:["Exit\u0007 5"]}]})).toThrow("label has a control");
  });
 });
+
+describe("trip text bounds", () => {
+  const base = { title: "T", route: ["A", "B"], places: [{ name: "A", lat: 1, lon: 1 }, { name: "B", lat: 2, lon: 2 }] };
+  it("T72: explorer, date and a leg's distance are limited to 80 characters like the other text", () => {
+    const long = "x".repeat(81);
+    expect(() => validateTrip({ ...base, explorer: long })).toThrow(/explorer is longer than 80/);
+    expect(() => validateTrip({ ...base, date: long })).toThrow(/date is longer than 80/);
+    expect(() => validateTrip({ ...base, legs: [{ from: "A", to: "B", distance: long }] })).toThrow(/distance is longer than 80/);
+    expect(() => validateTrip({ ...base, explorer: "x".repeat(80), date: "x".repeat(80) })).not.toThrow();
+  });
+  it("T73: a long list of problems names the first twenty and counts the rest", () => {
+    const places = Array.from({ length: 200 }, (_, i) => ({ name: `P${i}`, lat: 1, lon: 1 }));
+    try { validateTrip({ ...base, places }); throw new Error("should have thrown"); } catch (e) {
+      expect((e as Error).message).toMatch(/and \d+ more/);
+      expect((e as Error).message.split("; ").length).toBeLessThanOrEqual(21);
+    }
+  });
+});

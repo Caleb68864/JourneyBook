@@ -2,7 +2,7 @@ import { readFileSync, statSync } from "node:fs";
 import { basename } from "node:path";
 import { buildTripAtlas, estimateTripPages, formatTripPlan, parseTripText, resolveTrip, tripBudgetWarning, tripLegRows, validateTrip, type ResolvedTrip, type TripPageEstimate, type TripFile, type TripAtlas } from "@journeybook/atlas-core";
 import { formatCensusMatches, lookupCensusAddress, type CensusFetch } from "./census.js";
-import { findPlaces, loadPlaces as readPlaces } from "./places.js";
+import { findPlaces, loadPlaces as readPlaces, type PlaceRecord } from "./places.js";
 import { renderAtlas, type RenderAtlasInput } from "./render.js";
 
 export const MAX_TRIP_FILE_BYTES = 1048576;
@@ -17,6 +17,12 @@ export interface PreparedTrip {
   warnings: string[];
 }
 
+/** Reads trip text (YAML or JSON) with the shared parser and validator; `name` picks the format and names errors. */
+export function parseTripDocument(text: string, name: string): TripFile {
+  if (Buffer.byteLength(text, "utf8") > MAX_TRIP_FILE_BYTES) throw new Error("That trip is larger than 1 MB.");
+  return validateTrip(parseTripText(text, name));
+}
+
 /** Loads a bounded trip file and applies the shared parser and validator. */
 export function loadTripFile(path: string): TripFile {
   let size: number;
@@ -25,6 +31,14 @@ export function loadTripFile(path: string): TripFile {
   let text: string;
   try { text = readFileSync(path, "utf8"); } catch { throw new Error(`Cannot read the trip file: ${basename(path)}.`); }
   return validateTrip(parseTripText(text, basename(path)));
+}
+
+/** What `prepareTripFile` takes besides the trip: every command-line flag that changes the plan. */
+export interface TripPrepareOptions {
+  /** Places list to resolve town names from; undefined resolves nothing (names need lat and lon in the file). */
+  places?: readonly PlaceRecord[] | undefined;
+  explorer?: string; date?: string;
+  basemap?: boolean; tileBaseUrl?: string; tileSourceId?: string; cacheDir?: string; tileMaxZoom?: number;
 }
 
 function argsFlags(args: readonly string[]): { file?: string; values: Map<string, string> } {
@@ -49,18 +63,33 @@ export function prepareTrip(args: readonly string[]): PreparedTrip {
   if (values.has("places") && values.has("no-places")) throw new Error("trip: use either --places or --no-places");
   const trip = loadTripFile(file);
   const records = values.has("no-places") ? undefined : values.has("places") ? readPlaces(values.get("places")) : readPlaces();
-  const resolved = resolveTrip(trip, records ? (name) => findPlaces(records, name).map((p) => ({ display: `${p.name}${p.kind ? ` ${p.kind}` : ""}, ${p.state}`, lat: p.lat, lng: p.lon })) : undefined);
-  const atlas = buildTripAtlas(resolved);
-  const explorerName = values.get("explorer") ?? trip.explorer;
-  const atlasDate = values.get("date") ?? trip.date;
-  const estimate = estimateTripPages(atlas, { budget: trip.pageBudget, titlePage: Boolean(explorerName || atlasDate) });
-  const notes = resolved.places.filter((p) => p.source === "places list").map((p) => `${p.name}: coordinates from the places list (${p.matched}).`);
-  const warnings = [...trip.warnings, ...(tripBudgetWarning(estimate) ? [tripBudgetWarning(estimate)!] : [])];
   const tileMaxZoomRaw = values.get("tile-max-zoom");
   const tileMaxZoom = tileMaxZoomRaw === undefined ? undefined : Number(tileMaxZoomRaw);
   if (tileMaxZoom !== undefined && (!Number.isInteger(tileMaxZoom) || tileMaxZoom < 0 || tileMaxZoom > 24)) {
     throw new Error(`--tile-max-zoom expects an integer 0–24 (got "${tileMaxZoomRaw}")`);
   }
+  return prepareTripFile(trip, {
+    places: records,
+    ...(values.has("explorer") ? { explorer: values.get("explorer")! } : {}),
+    ...(values.has("date") ? { date: values.get("date")! } : {}),
+    ...(values.has("basemap") ? { basemap: true } : {}),
+    ...(values.has("tile-base-url") ? { tileBaseUrl: values.get("tile-base-url")! } : {}),
+    ...(values.has("tile-source") ? { tileSourceId: values.get("tile-source")! } : {}),
+    ...(values.has("tile-cache-dir") ? { cacheDir: values.get("tile-cache-dir")! } : {}),
+    ...(tileMaxZoom !== undefined ? { tileMaxZoom } : {}),
+  });
+}
+
+/** The plan and renderer input for an already validated trip. The command line and the worker both come through here. */
+export function prepareTripFile(trip: TripFile, options: TripPrepareOptions = {}): PreparedTrip {
+  const records = options.places;
+  const resolved = resolveTrip(trip, records ? (name) => findPlaces(records as PlaceRecord[], name).map((p) => ({ display: `${p.name}${p.kind ? ` ${p.kind}` : ""}, ${p.state}`, lat: p.lat, lng: p.lon })) : undefined);
+  const atlas = buildTripAtlas(resolved);
+  const explorerName = options.explorer ?? trip.explorer;
+  const atlasDate = options.date ?? trip.date;
+  const estimate = estimateTripPages(atlas, { budget: trip.pageBudget, titlePage: Boolean(explorerName || atlasDate) });
+  const notes = resolved.places.filter((p) => p.source === "places list").map((p) => `${p.name}: coordinates from the places list (${p.matched}).`);
+  const warnings = [...trip.warnings, ...(tripBudgetWarning(estimate) ? [tripBudgetWarning(estimate)!] : [])];
   const locations = atlas.stops.map((s) => ({ center: s.center, label: s.label }));
   const titledContract = { ...atlas.contract, pages: atlas.contract.pages.map((page) => {
     const stop = atlas.stops.find((candidate) => candidate.pageIds.includes(page.id));
@@ -72,13 +101,18 @@ export function prepareTrip(args: readonly string[]): PreparedTrip {
     challenge: trip.challenge, locatorInset: trip.locatorInset, overview: true, tableOfContents: true,
     legTable: { title: TRIP_LEG_TABLE_TITLE, note: TRIP_LEG_NOTE, rows: tripLegRows(atlas) },
     ...(explorerName ? { explorerName } : {}), ...(atlasDate ? { atlasDate } : {}),
-    ...(values.has("basemap") ? { basemap: true } : {}),
-    ...(values.has("tile-base-url") ? { tileBaseUrl: values.get("tile-base-url")! } : {}),
-    ...(values.has("tile-source") ? { tileSourceId: values.get("tile-source")! } : {}),
-    ...(values.has("tile-cache-dir") ? { cacheDir: values.get("tile-cache-dir")! } : {}),
-    ...(tileMaxZoom !== undefined ? { tileMaxZoom } : {}),
+    ...(options.basemap ? { basemap: true } : {}),
+    ...(options.tileBaseUrl ? { tileBaseUrl: options.tileBaseUrl } : {}),
+    ...(options.tileSourceId ? { tileSourceId: options.tileSourceId } : {}),
+    ...(options.cacheDir ? { cacheDir: options.cacheDir } : {}),
+    ...(options.tileMaxZoom !== undefined ? { tileMaxZoom: options.tileMaxZoom } : {}),
   };
   return { trip: resolved, atlas, estimate, input, notes, warnings };
+}
+
+/** The plain-text page plan (stops, legs, page estimate) the `--dry-run` flag prints. */
+export function tripPlanText(prepared: PreparedTrip): string {
+  return formatTripPlan(prepared.atlas, prepared.estimate);
 }
 
 /** Renders a trip atlas or prints its no-fetch page plan. */
